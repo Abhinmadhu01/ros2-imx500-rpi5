@@ -32,6 +32,7 @@ ARG KMSXX_BEFORE=2024-01-01
 # =============================================================================
 # Stage 1: libcamera-build  (compilers live here and never reach the final image)
 # =============================================================================
+# hadolint ignore=DL3006
 FROM ${ROS_BASE} AS libcamera-build
 
 ARG LIBCAMERA_TAG
@@ -87,6 +88,7 @@ RUN if [ "${WITH_KMSXX}" = "1" ]; then \
 # =============================================================================
 # Stage 1b: imx500-model  (throwaway stage: fetch ONLY the default MIT model)
 # =============================================================================
+# hadolint ignore=DL3006
 FROM ${ROS_BASE} AS imx500-model
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
@@ -116,6 +118,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # =============================================================================
 # Stage 2: base
 # =============================================================================
+# hadolint ignore=DL3006
 FROM ${ROS_BASE} AS base
 
 ARG USERNAME=ros
@@ -232,6 +235,7 @@ RUN chmod 0755 /entrypoint.sh \
     && head -n 1 /entrypoint.sh | grep -q '^#!'
 
 # Build-time sanity checks: the build stops here if the camera stack or default model is broken.
+# hadolint ignore=SC1091
 RUN . /opt/ros/humble/setup.sh \
     && python3 -c "\
 import numpy, cv2, cv_bridge, libcamera; \
@@ -243,7 +247,7 @@ print('OK numpy', numpy.__version__, '| cv2', cv2.__version__, '| libcamera + pi
     && test -z "$(find /opt/ros -name 'libcamera.so*' 2>/dev/null)" \
     && echo "OK: no second libcamera under /opt/ros" \
     && test -s /usr/share/imx500-models/imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk \
-    && test "$(find /usr/share/imx500-models -maxdepth 1 -type f | wc -l)" -eq 1 \
+    && test "$(find /usr/share/imx500-models -maxdepth 1 -type f)" = "/usr/share/imx500-models/imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk" \
     && test -s /usr/share/doc/ros2-imx500-rpi5/licenses/imx500-models-LICENSE.txt \
     && echo "OK: bundled default IMX500 model and license file present"
 
@@ -288,6 +292,7 @@ RUN wget -q https://raw.githubusercontent.com/mavlink/mavros/master/mavros/scrip
 
 RUN pip3 install --no-cache-dir pymavlink
 
+# hadolint ignore=SC1091
 RUN . /opt/ros/humble/setup.sh \
     && gst-inspect-1.0 x264enc h264parse flvmux rtmp2sink > /dev/null \
     && echo "OK: RTMP GStreamer plugins present" \
@@ -324,6 +329,7 @@ RUN pip3 install --no-cache-dir \
 # Ultralytics pulls in a pip OpenCV that would shadow the apt build ROS uses.
 RUN pip3 uninstall -y opencv-python opencv-python-headless opencv-contrib-python || true
 
+# hadolint ignore=SC1091
 RUN . /opt/ros/humble/setup.sh \
     && python3 -c "\
 import numpy, cv2, torch, ultralytics; \
