@@ -189,6 +189,8 @@ RUN groupadd --gid ${USER_GID} ${USERNAME} \
     && usermod -aG video,dialout,audio,sudo ${USERNAME}
 
 COPY --chown=${USERNAME}:${USERNAME} bashrc /home/${USERNAME}/.bashrc
+COPY --chown=${USERNAME}:${USERNAME} scripts/ /home/${USERNAME}/scripts/
+COPY --chown=${USERNAME}:${USERNAME} examples/ /home/${USERNAME}/examples/
 COPY entrypoint.sh /entrypoint.sh
 # An empty or shebang-less entrypoint gives "exec format error"; catch it here.
 RUN chmod 0755 /entrypoint.sh \

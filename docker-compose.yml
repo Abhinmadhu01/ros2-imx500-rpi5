@@ -40,7 +40,7 @@ services:
   # ---------- Base image (slim — ROS2 + libcamera + picamera2 + colcon) ----------
   ros2-imx500:
     <<: *common
-    image: ros2-imx500-rpi5:base
+    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base
     build:
       context: .
       dockerfile: Dockerfile
@@ -50,7 +50,7 @@ services:
   # ---------- UAV image (MAVROS + AprilTag + GStreamer RTMP) ----------
   ros2-imx500-uav:
     <<: *common
-    image: ros2-imx500-rpi5:uav
+    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
     build:
       context: .
       dockerfile: Dockerfile
@@ -60,7 +60,7 @@ services:
   # ---------- Full image (torch + ultralytics + MAVProxy + scipy) ----------
   ros2-imx500-full:
     <<: *common
-    image: ros2-imx500-rpi5:full
+    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:full
     build:
       context: .
       dockerfile: Dockerfile
