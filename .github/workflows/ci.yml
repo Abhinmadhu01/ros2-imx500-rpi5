@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run ShellCheck
+        run: shellcheck run.sh entrypoint.sh scripts/doctor.sh
+
+      - name: Run Hadolint
+        uses: hadolint/hadolint-action@v3.1.0
+        with:
+          dockerfile: Dockerfile
+          ignore: DL3003,DL3008,DL3013
+
+      - name: Check Python syntax
+        run: python3 -m py_compile scripts/*.py examples/*.py
+
+      - name: Check Markdown links
+        run: python3 scripts/check_md_links.py

@@ -3,7 +3,7 @@
 **Run the Sony IMX500 AI Camera with ROS 2 Humble on Raspberry Pi 5 — Fully Containerized.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-linux%2Farm64-lightgrey.svg)]()
+[![Platform](https://img.shields.io/badge/Platform-linux%2Farm64-lightgrey.svg)](docs/hardware.md)
 [![ROS2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker)](https://www.docker.com/)
 [![GitHub Container Registry](https://img.shields.io/badge/GHCR-Images%20Available-green.svg)](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/pkgs/container/ros2-imx500-rpi5)
@@ -13,9 +13,10 @@
 ---
 
 <p align="center">
-  <img src="docs/images/hardware_rpi_camera_connected_rpi5_active_cooler.jpg" width="750" alt="Raspberry Pi 5 with Sony IMX500 AI Camera and Active Cooler" />
+  <img src="docs/images/hardware_rpi_camera_connected_rpi5_active_cooler.jpg" width="340" alt="Raspberry Pi 5 with Sony IMX500 AI Camera and Active Cooler" />
+  <img src="docs/images/hardware_bench_interconnect_rpi5_cubepilot_imx500.jpg" width="340" alt="Bench interconnect with Raspberry Pi 5, IMX500, and CubePilot Cube Orange+" />
   <br>
-  <em>Production hardware setup: Raspberry Pi 5 (8 GB) paired with the Sony IMX500 AI Camera and Raspberry Pi Active Cooler.</em>
+  <em>Raspberry Pi 5 with Sony IMX500 AI Camera and Active Cooler (left), and avionics bench interconnect (right).</em>
 </p>
 
 ---
@@ -30,6 +31,7 @@
 - [Docker Image Targets](#docker-image-targets)
 - [Verified Performance](#verified-performance)
 - [Quick Start](#quick-start)
+- [Use a Different Model](#use-a-different-model)
 - [Python Inference Example](#python-inference-example)
 - [Documentation Roadmap](#documentation-roadmap)
 - [Contributing](#contributing)
@@ -179,42 +181,63 @@ Empirical hardware telemetry measured on Raspberry Pi 5 Model B Rev 1.1 running 
 
 ## Quick Start
 
-### 1. Clone Repository & Run Environment Diagnostics
+A clone is needed because [`run.sh`](run.sh) sets up camera device access on the host, so read it before you run it.
+
+### 1. Clone a Tagged Release
+
+Use `git clone --branch <release-tag>` (see [Releases](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/releases), e.g., `v1.0.0`) so you run a tagged release rather than whatever is on `main`:
 
 ```bash
-git clone https://github.com/Abhinmadhu01/ros2-imx500-rpi5.git
+git clone --branch <release-tag> https://github.com/Abhinmadhu01/ros2-imx500-rpi5.git
+```
+
+### 2. Enter the Repository
+
+```bash
 cd ros2-imx500-rpi5
+```
 
-# Run host diagnostics
+### 3. Run Host Checks and Launch the Container
+
+Run the host-only diagnostic check, then launch the container (`./run.sh` uses a local `ros2-imx500-rpi5:base` image if present, or pulls `ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base` automatically):
+
+```bash
 ./scripts/doctor.sh
+./run.sh
 ```
 
-### 2. Build or Pull the Docker Image
+Once inside the container shell, verify camera detection and launch the ROS 2 publisher node (the default model `imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk` is already bundled in the image, so no model file or arguments are needed):
 
 ```bash
-# Option A: Pull pre-built base image from GHCR
-docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base
-
-# Option B: Build locally on the Pi 5
-docker build --target base -t ros2-imx500-rpi5:base .
-```
-
-### 3. Launch with `run.sh`
-
-```bash
-# Launch interactive container shell
-./run.sh bash
-```
-
-### 4. Verify Camera Inside the Container
-
-```bash
-# Check camera hardware recognition
 cam -l
-
-# Launch ROS 2 IMX500 publisher node
 python3 scripts/imx500_publisher.py
 ```
+
+> **Note:** On the first camera start with a new model, the IMX500 flashes the network weights to its onboard SPI flash — this takes **20–30 s**, and reporting **`0.0 fps`** during that time is normal. Subsequent starts take under 1 second.
+>
+> **Building locally instead of pulling?** See [Multi-Stage Container Builds](docs/building.md) (`docker build --target base -t ros2-imx500-rpi5:base .`).
+
+---
+
+## Use a Different Model
+
+The default model (`imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk`) is bundled in the image. To run a different `.rpk` model:
+
+1. **Optional host models mount (for other models only)**: If `/usr/share/imx500-models/imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk` exists on the Raspberry Pi host (for example via `sudo apt install imx500-all`), `./run.sh` optionally mounts `/usr/share/imx500-models` read-only into the container so other installed models are available without extra flags:
+
+   ```bash
+   ./run.sh -- python3 scripts/imx500_publisher.py --ros-args \
+     -p model_path:=imx500_network_nanodet_plus_416x416_pp.rpk
+   ```
+
+2. **Custom model directory**: Bind-mount your own folder into `/models` and pass `-p model_path:=/models/<model>.rpk`:
+
+   ```bash
+   ./run.sh -v "$HOME/models:/models:ro" -- python3 scripts/imx500_publisher.py --ros-args \
+     -p model_path:=/models/yolo11n.rpk
+   ```
+
+See [docs/model-conversion.md](docs/model-conversion.md) for converting custom models to `.rpk` and details on the Raspberry Pi model zoo.
 
 ---
 
@@ -291,7 +314,7 @@ Contributions are welcome! Please check the [Contributing Guidelines](CONTRIBUTI
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+This repository's **MIT License** ([LICENSE](LICENSE)) covers this repository's code only. Bundled and integrated third-party components keep their own licenses — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for details.
 
 ---
 

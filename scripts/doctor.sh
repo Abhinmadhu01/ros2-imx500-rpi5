@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# doctor.sh — Health Check & Diagnostic Tool for ros2-imx500-rpi5
+# doctor.sh — Host-Only Health Check & Diagnostic Tool for ros2-imx500-rpi5
 # =============================================================================
-# Run this on the Raspberry Pi host to verify hardware, kernel, drivers, and
-# Docker permissions before launching the container.
+# Run this on the Raspberry Pi host (not inside the container) to verify
+# hardware, kernel, drivers, and Docker permissions before launching ./run.sh.
 #
 # Usage:
 #   ./scripts/doctor.sh
@@ -16,6 +16,25 @@ RED='\033[0;31m'
 YELLOW='\033[1;33m'
 BLUE='\033[0;34m'
 NC='\033[0m' # No Color
+
+is_in_container() {
+  [ -f /.dockerenv ] ||
+    [ -f /run/.containerenv ] ||
+    [ -d /opt/ros2-imx500-rpi5 ] ||
+    grep -qaE 'docker|containerd|kubepods|lxc' /proc/1/cgroup 2>/dev/null
+}
+
+if is_in_container; then
+  echo -e "${YELLOW}doctor.sh is a host-only check and cannot inspect the Raspberry Pi host from inside a container.${NC}"
+  echo "Exit the container (or open a host terminal) and run:"
+  echo "  ./scripts/doctor.sh"
+  echo ""
+  echo "To verify camera access inside the container instead, run:"
+  echo "  cam -l"
+  exit 0
+fi
+
+DEFAULT_MODEL="/usr/share/imx500-models/imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk"
 
 pass_count=0
 fail_count=0
@@ -59,7 +78,9 @@ check_item "V4L2 video devices present" "ls /dev/video* >/dev/null 2>&1"
 check_item "Media controller devices present" "ls /dev/media* >/dev/null 2>&1"
 check_item "DMA heap devices present" "ls /dev/dma_heap/* >/dev/null 2>&1"
 check_item "imx500-all package installed" "dpkg -l | grep -q 'imx500-all'" false
-check_item "Host imx500 models present" "ls /usr/share/imx500-models/*.rpk >/dev/null 2>&1" false
+if ! check_item "Host imx500 models & default .rpk" "[ -d /usr/share/imx500-models ] && [ -f '${DEFAULT_MODEL}' ]" false; then
+  echo "    -> Run: sudo apt install imx500-all"
+fi
 
 echo -e "\n${YELLOW}[3] Docker & Permission Checks:${NC}"
 check_item "Docker installed" "command -v docker"

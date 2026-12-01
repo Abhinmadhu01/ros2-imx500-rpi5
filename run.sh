@@ -14,14 +14,14 @@
 # =============================================================================
 set -euo pipefail
 
-DOCKER=docker
-docker info >/dev/null 2>&1 || DOCKER="sudo docker"
+DOCKER=(docker)
+docker info >/dev/null 2>&1 || DOCKER=(sudo docker)
 
 DEFAULT_IMAGE="ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base"
 LOCAL_IMAGE="ros2-imx500-rpi5:base"
 
 if [ -z "${IMAGE:-}" ]; then
-  if $DOCKER image inspect "$LOCAL_IMAGE" >/dev/null 2>&1; then
+  if "${DOCKER[@]}" image inspect "$LOCAL_IMAGE" >/dev/null 2>&1; then
     IMAGE="$LOCAL_IMAGE"
   else
     IMAGE="$DEFAULT_IMAGE"
@@ -35,6 +35,12 @@ for n in video4linux media dma_heap; do
   if [ -n "$m" ]; then rules+=(--device-cgroup-rule="c ${m}:* rmw"); fi
 done
 
+DEFAULT_RPK=imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk
+mounts=(-v /dev:/dev -v /run/udev:/run/udev:ro)
+if [ -f "/usr/share/imx500-models/${DEFAULT_RPK}" ]; then
+  mounts+=(-v /usr/share/imx500-models:/usr/share/imx500-models:ro)
+fi
+
 opts=()
 while [ $# -gt 0 ] && [ "$1" != "--" ]; do opts+=("$1"); shift; done
 if [ "${1:-}" = "--" ]; then shift; fi
@@ -42,7 +48,7 @@ if [ "${1:-}" = "--" ]; then shift; fi
 tty=(-i)
 if [ -t 0 ] && [ -t 1 ]; then tty=(-it); fi
 
-exec $DOCKER run --rm "${tty[@]}" --network host \
+exec "${DOCKER[@]}" run --rm "${tty[@]}" --network host \
   --security-opt systempaths=unconfined \
-  -v /dev:/dev -v /run/udev:/run/udev:ro \
+  "${mounts[@]}" \
   "${rules[@]}" "${opts[@]}" "$IMAGE" "$@"

@@ -28,7 +28,9 @@ x-common: &common
   volumes:
     - /dev:/dev
     - /run/udev:/run/udev:ro
-  # Static cgroup rules — adjust device majors for your kernel (see note above)
+  # Static cgroup rules — major numbers differ between kernels (e.g. media can
+  # be 235 or 510, dma_heap 252 or 261). Prefer ./run.sh, which reads
+  # /proc/devices dynamically on every launch, or update these numbers first.
   device_cgroup_rules:
     - "c 81:* rmw"                  # video4linux  (usually 81)
     - "c 235:* rmw"                 # media        (235 or 510 — check your kernel)

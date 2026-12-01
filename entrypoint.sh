@@ -2,8 +2,10 @@
 set -e
 
 # ROS 2 environment
+# shellcheck source=/dev/null
 source /opt/ros/humble/setup.bash
 if [ -f "$HOME/ws/install/setup.bash" ]; then
+  # shellcheck source=/dev/null
   source "$HOME/ws/install/setup.bash"
 fi
 

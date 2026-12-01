@@ -82,7 +82,7 @@ For immediate deployment without manual conversion, Raspberry Pi provides certif
 
 ### Transfer Custom Model from PC to Pi
 ```bash
-scp yolo11n.rpk icod@<pi-ip>:~/models/
+scp yolo11n.rpk <user>@<pi-ip>:~/models/
 ```
 
 ### Probe Model with `imx500_probe.py`
