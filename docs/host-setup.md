@@ -62,7 +62,7 @@ This installs:
 
 ## 4. Automated Environment Diagnostics (`doctor.sh`)
 
-To verify that your host kernel, CSI hardware detection, device permissions, and Docker daemon are 100% ready, run the included `doctor.sh` script:
+To verify that your host kernel, CSI hardware detection, device permissions, and Docker daemon are 100% ready, run the included host-only `doctor.sh` script on the Raspberry Pi host (not inside the container):
 
 ```bash
 ./scripts/doctor.sh
