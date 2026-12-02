@@ -34,7 +34,7 @@ if [ -f "$HOME/ws/install/setup.bash" ]; then
 fi
 
 # ROS 2 defaults
-export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-0}
+export ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
 export ROS_LOCALHOST_ONLY=${ROS_LOCALHOST_ONLY:-0}
 export RCUTILS_COLORIZED_OUTPUT=1
 

@@ -49,6 +49,7 @@ tty=(-i)
 if [ -t 0 ] && [ -t 1 ]; then tty=(-it); fi
 
 exec "${DOCKER[@]}" run --rm "${tty[@]}" --network host \
+  -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-42}" \
   --security-opt systempaths=unconfined \
   "${mounts[@]}" \
   "${rules[@]}" "${opts[@]}" "$IMAGE" "$@"

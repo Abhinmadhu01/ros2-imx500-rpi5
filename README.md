@@ -141,12 +141,13 @@ flowchart TD
 
 ## Docker Image Targets
 
-The repository includes a multi-stage [`Dockerfile`](Dockerfile) supporting three specialized targets:
+The repository includes a multi-stage [`Dockerfile`](Dockerfile) supporting four specialized targets:
 
 | Target | Tags | Contents & Capabilities | Disk Size | Download Size | Best For |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`base`** | `base`, `humble`, `latest` | ROS 2 Humble + source-built libcamera + Picamera2 + OpenCV + colcon + `cv_bridge` + `vision_msgs` | **2.33 GB** | **558 MB** | Lightweight vision nodes, embedded perception |
 | **`uav`** | `uav` | Everything in `base` + `mavros`, `apriltag_ros`, GStreamer RTMP/HLS streaming, GUI tools | **2.70 GB** | **637 MB** | Autonomous drones, precision landing, flight avionics |
+| **`swarm`** | `swarm` | Everything in `uav` + official ArduPilot SITL (`arducopter`, `sim_vehicle.py`, MAVProxy, GPL-3.0) | **7.34 GB** | **1.86 GB** | Multi-drone ArduPilot SITL swarm simulation |
 | **`full`** | `full` | Everything in `uav` + PyTorch CPU, Ultralytics YOLO, ONNX Runtime, MAVProxy, compilers | **~6.1 GB** | **~1.38 GB** | Development workstations, model evaluation |
 
 ### Pull Pre-Built Images from GHCR
@@ -154,6 +155,7 @@ The repository includes a multi-stage [`Dockerfile`](Dockerfile) supporting thre
 ```bash
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
+docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:full
 ```
 
@@ -214,6 +216,8 @@ python3 scripts/imx500_publisher.py
 ```
 
 > **Note:** On the first camera start with a new model, the IMX500 flashes the network weights to its onboard SPI flash — this takes **20–30 s**, and reporting **`0.0 fps`** during that time is normal. Subsequent starts take under 1 second.
+>
+> **ROS 2 Domain ID:** All container targets default to `ROS_DOMAIN_ID=42` so containers connect to each other automatically while staying isolated from domain `0` nodes on shared networks (override with `ROS_DOMAIN_ID=<id> ./run.sh`, or `export ROS_DOMAIN_ID=42` on external laptops).
 >
 > **Building locally instead of pulling?** See [Multi-Stage Container Builds](docs/building.md) (`docker build --target base -t ros2-imx500-rpi5:base .`).
 

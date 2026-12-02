@@ -33,9 +33,14 @@ Use `--` to separate container runtime arguments from the container command:
 # Use the UAV flight stack image:
 IMAGE=ros2-imx500-rpi5:uav ./run.sh
 
+# Use the Swarm image (UAV + ArduPilot SITL):
+IMAGE=ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm ./run.sh -- sim_vehicle.py -v ArduCopter -w --no-rebuild
+
 # Mount a host folder containing custom models into the container:
 ./run.sh -v $HOME/custom_models:/models -- python3 scripts/imx500_publisher.py --ros-args -p model_path:=/models/yolo11n.rpk
 ```
+
+> **ROS 2 Domain ID (`ROS_DOMAIN_ID=42`):** All container targets default to `ROS_DOMAIN_ID=42` so multiple containers (`base`, `uav`, `swarm`, `full`) discover each other automatically without colliding with domain `0` nodes on the same network. Override anytime via `ROS_DOMAIN_ID=0 ./run.sh`.
 
 ---
 

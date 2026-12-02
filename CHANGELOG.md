@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `swarm` Docker image target (`FROM uav AS swarm`) cloning `ArduPilot/ardupilot` (`Copter-4.6.3`), installing official SITL prerequisites via `Tools/environment_install/install-prereqs-ubuntu.sh`, and pre-building `arducopter` SITL (`./waf configure --board sitl && ./waf copter`).
+- `build-swarm` job and `build_swarm` manual input in `.github/workflows/build.yml`, plus `ros2-imx500-swarm` service in `docker-compose.yml` and documentation updates.
+
+### Changed
+- Set default `ROS_DOMAIN_ID=42` across all container targets (`Dockerfile`, `entrypoint.sh`, `bashrc`, `run.sh`, `docker-compose.yml`) so containers discover each other automatically without colliding with domain `0` nodes.
+
+### Fixed
+- Installed `bzip2` in the `uav` `Dockerfile` stage and invoked `geographiclib-get-*` directly with a `test -r /usr/share/GeographicLib/geoids/egm96-5.pgm` build check, fixing a silent unpacking failure in upstream `install_geographiclib_datasets.sh` (`tar: bzip2: Cannot exec`).
+
+## [1.1.0] - 2026-12-01
+
+### Added
 - Bundled the default MIT-licensed `imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk` model in the `base` image via a throwaway `imx500-model` stage pinned to `MODEL_COMMIT` and verified with `MODEL_SHA256`, along with `/usr/share/doc/ros2-imx500-rpi5/licenses/imx500-models-LICENSE.txt` and build-time verification.
 - Optional read-only `/usr/share/imx500-models` host mount in `run.sh` (only when `imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk` exists on the host, so it cannot hide the bundled model).
 - Host-only container guard and host default `.rpk` check in `scripts/doctor.sh`.

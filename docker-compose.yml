@@ -37,6 +37,7 @@ x-common: &common
     - "c 261:* rmw"                 # dma_heap     (commonly 261)
   environment:
     - DISPLAY=${DISPLAY:-:0}
+    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
 
 services:
   # ---------- Base image (slim — ROS2 + libcamera + picamera2 + colcon) ----------
@@ -68,3 +69,13 @@ services:
       dockerfile: Dockerfile
       target: full
     container_name: ros2-imx500-full
+
+  # ---------- Swarm image (uav + official ArduPilot SITL) ----------
+  ros2-imx500-swarm:
+    <<: *common
+    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: swarm
+    container_name: ros2-imx500-swarm
