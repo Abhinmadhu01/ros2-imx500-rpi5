@@ -187,7 +187,7 @@ A clone is needed because [`run.sh`](run.sh) sets up camera device access on the
 
 ### 1. Clone a Tagged Release
 
-Use `git clone --branch <release-tag>` (see [Releases](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/releases), e.g., `v1.0.0`) so you run a tagged release rather than whatever is on `main`:
+Use `git clone --branch <release-tag>` (see [Releases](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/releases), e.g., `v1.2.0`) so you run a tagged release rather than whatever is on `main`:
 
 ```bash
 git clone --branch <release-tag> https://github.com/Abhinmadhu01/ros2-imx500-rpi5.git

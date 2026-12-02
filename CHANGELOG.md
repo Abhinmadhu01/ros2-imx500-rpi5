@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Added
 - `swarm` Docker image target (`FROM uav AS swarm`) cloning `ArduPilot/ardupilot` (`Copter-4.6.3`), installing official SITL prerequisites via `Tools/environment_install/install-prereqs-ubuntu.sh`, and pre-building `arducopter` SITL (`./waf configure --board sitl && ./waf copter`).
 - `build-swarm` job and `build_swarm` manual input in `.github/workflows/build.yml`, plus `ros2-imx500-swarm` service in `docker-compose.yml` and documentation updates.

@@ -80,15 +80,13 @@ docker run -it --rm \
 
 ## 3. Orchestration with Docker Compose
 
-For persistent companion computer setups on autonomous drones, use the provided [`docker-compose.yml`](../docker-compose.yml):
+For persistent companion computer setups on autonomous drones, use the provided [`docker-compose.yml`](../docker-compose.yml) (defines `ros2-imx500`, `ros2-imx500-uav`, `ros2-imx500-full`, and `ros2-imx500-swarm`; note that `docker-compose.yml` uses static `device_cgroup_rules`, so prefer `./run.sh` if kernel device majors differ):
 
 ```yaml
-version: "3.8"
-
 services:
-  ros2-imx500:
-    image: ros2-imx500-rpi5:uav
-    container_name: ros2-imx500
+  ros2-imx500-uav:
+    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
+    container_name: ros2-imx500-uav
     restart: unless-stopped
     stdin_open: true
     tty: true
@@ -98,15 +96,13 @@ services:
     volumes:
       - /dev:/dev
       - /run/udev:/run/udev:ro
-      - /tmp/.X11-unix:/tmp/.X11-unix:rw
     environment:
-      - DISPLAY=${DISPLAY}
+      - DISPLAY=${DISPLAY:-:0}
+      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
     device_cgroup_rules:
       - "c 81:* rmw"
       - "c 235:* rmw"
-      - "c 510:* rmw"
-      - "c 252:* rmw"
-      - "c 226:* rmw"
+      - "c 261:* rmw"
 ```
 
 ### Managing the Service
