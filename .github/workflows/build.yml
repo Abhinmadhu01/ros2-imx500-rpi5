@@ -46,7 +46,7 @@ jobs:
 
       - name: Extract metadata (base)
         id: meta_base
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
@@ -70,7 +70,7 @@ jobs:
 
       - name: Extract metadata (uav)
         id: meta_uav
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
@@ -95,7 +95,7 @@ jobs:
       - name: Extract metadata (full)
         if: ${{ inputs.build_full }}
         id: meta_full
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
@@ -145,7 +145,7 @@ jobs:
 
       - name: Extract metadata (swarm)
         id: meta_swarm
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ${{ env.IMAGE }}
           tags: |
