@@ -88,10 +88,11 @@ Common issues, diagnostic solutions, and failure modes when working with the Son
 
 - **Symptom**: Nodes publish successfully inside the container, but Ground Control Station (GCS) or external PCs cannot see `/camera/image_raw` or `/detections`.
 - **Root Cause**: Docker bridge networking blocks UDP multicast packets required by FastDDS / CycloneDDS discovery.
-- **Solution**: Ensure `--network host` is passed to `docker run` (handled automatically by `run.sh` and `docker-compose.yml`). Additionally, ensure all machines share the same `ROS_DOMAIN_ID`:
+- **Solution**: Ensure `--network host` is passed to `docker run` (handled automatically by `run.sh` and `docker-compose.yml`). All container images in this repo default to `ROS_DOMAIN_ID=42` (to avoid collisions with unrelated domain `0` nodes), so external workstations must also set the same domain ID:
   ```bash
-  export ROS_DOMAIN_ID=0
+  export ROS_DOMAIN_ID=42
   ```
+  (Or override the container at launch with `ROS_DOMAIN_ID=0 ./run.sh`.)
 
 ---
 

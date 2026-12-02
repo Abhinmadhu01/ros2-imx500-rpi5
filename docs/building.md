@@ -14,6 +14,8 @@ flowchart TD
     BASE --> UAV["Target: uav<br/>• MAVROS & MAVLink<br/>• AprilTag ROS<br/>• GStreamer RTMP/HLS<br/>• V4L2 & USB camera nodes<br/>(2.70 GB disk)"]
     
     UAV --> FULL["Target: full<br/>• PyTorch CPU (aarch64)<br/>• Ultralytics YOLO<br/>• ONNX Runtime<br/>• MAVProxy GCS Bridge<br/>(~6.1 GB disk)"]
+
+    UAV --> SWARM["Target: swarm<br/>• Official ArduPilot SITL<br/>• sim_vehicle.py & arducopter<br/>• MAVProxy & SITL prereqs"]
 ```
 
 ---
@@ -24,6 +26,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`base`** | `base`, `humble`, `latest` | ROS 2 Humble + source-built libcamera + Picamera2 + OpenCV + colcon + `cv_bridge` + `vision_msgs` | **2.33 GB** | **558 MB** | Minimal camera publisher, custom perception nodes, memory-constrained setups |
 | **`uav`** | `uav` | Everything in `base` + `mavros`, `apriltag_ros`, GStreamer RTMP/HLS streaming, GUI / X11 tools | **2.70 GB** | **637 MB** | Autonomous drones, precision landing, companion computer flight stacks |
+| **`swarm`** | `swarm` | Everything in `uav` + official ArduPilot SITL (`arducopter`, `sim_vehicle.py`, MAVProxy, GPL-3.0) | **7.34 GB** | **1.86 GB** | Multi-drone ArduPilot SITL swarm simulation |
 | **`full`** | `full` | Everything in `uav` + PyTorch CPU, Ultralytics YOLO (AGPL-3.0), ONNX Runtime, MAVProxy | **~6.1 GB** | **~1.38 GB** | Onboard model evaluation, development workstations, non-RPK inference |
 
 ---
@@ -49,6 +52,9 @@ docker build --target uav -t ros2-imx500-rpi5:uav .
 
 # 3. Build Full Target (Full AI & Development Suite)
 docker build --target full -t ros2-imx500-rpi5:full .
+
+# 4. Build Swarm Target (UAV + Official ArduPilot SITL)
+docker build --target swarm -t ros2-imx500-rpi5:swarm .
 ```
 
 > [!TIP]
@@ -67,6 +73,9 @@ docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base
 
 # Pull drone flight stack image
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
+
+# Pull ArduPilot SITL swarm image
+docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm
 
 # Pull complete AI suite
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:full

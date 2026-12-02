@@ -44,17 +44,22 @@ This repository's MIT License ([LICENSE](LICENSE)) covers this repository's own 
 - **License**: GNU Affero General Public License v3.0 (AGPL-3.0)
 - **Usage**: Included in the `full` image target (`ultralytics`). In addition, if you use or export `.rpk` models derived from Ultralytics YOLO (e.g. YOLOv8, YOLO11), note that Ultralytics software and model weights are licensed under **AGPL-3.0**. Do not distribute derived `.rpk` weights without reviewing AGPL-3.0 obligations.
 
-### 9. MAVProxy (`full` image)
+### 9. MAVProxy (`full` and `swarm` images)
 - **Upstream**: https://github.com/ArduPilot/MAVProxy
 - **License**: GNU General Public License v3.0 (GPL-3.0)
-- **Usage**: Included in the `full` image target (`mavproxy`) for MAVLink ground control / telemetry utilities.
+- **Usage**: Included in the `full` and `swarm` image targets (`mavproxy`) for MAVLink ground control / telemetry utilities.
 
 ### 10. PyTorch & TorchVision (`full` image)
 - **Upstream**: https://pytorch.org/
 - **License**: BSD 3-Clause License
 - **Usage**: Included in the `full` image target (`torch`, `torchvision`).
 
-### 11. UAV Streaming & Media Stack (`uav` and `full` images)
+### 11. UAV Streaming & Media Stack (`uav`, `swarm`, and `full` images)
 - **Components**: `ffmpeg`, `gstreamer1.0-plugins-base`, `gstreamer1.0-plugins-good`, `gstreamer1.0-plugins-bad`, `gstreamer1.0-plugins-ugly`, `gstreamer1.0-libav`, `pymavlink`
 - **Licenses**: LGPL-2.1-or-later / GPL-2.0-or-later / GPL-3.0 (notably `ffmpeg` and `gstreamer1.0-plugins-ugly` include GPL-licensed plugins/codecs); `pymavlink` is LGPL-3.0.
+
+### 12. ArduPilot SITL (`swarm` image)
+- **Upstream**: https://github.com/ArduPilot/ardupilot (cloned at `ARDUPILOT_TAG`, configured via `Tools/environment_install/install-prereqs-ubuntu.sh`)
+- **License**: GNU General Public License v3.0 (GPL-3.0)
+- **Usage**: Included in the `swarm` image target (`/home/ros/ardupilot`, pre-built `sitl` `arducopter` binary and `sim_vehicle.py`) for multi-drone Software-In-The-Loop simulation.
 
