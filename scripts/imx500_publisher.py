@@ -144,7 +144,8 @@ class IMX500Publisher(Node):
         self.imx500.show_network_fw_progress_bar()
 
         config = self.picam2.create_preview_configuration(
-            main={'format': 'BGR888', 'size': self.resolution},
+            # picamera2 RGB888 is stored B,G,R in memory, which is what ROS bgr8 expects
+            main={'format': 'RGB888', 'size': self.resolution},
             controls={'FrameRate': self.fps},
             buffer_count=12,
         )

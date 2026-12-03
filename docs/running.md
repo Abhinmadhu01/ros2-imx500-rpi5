@@ -46,41 +46,36 @@ IMAGE=ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm ./run.sh -- sim_vehicle.py -v 
 
 ## 2. Manual `docker run` Reference
 
-If deploying through Kubernetes, Nomad, or automated CI/CD runners, use the standard `docker run` invocation:
+If deploying through Kubernetes, Nomad, or automated CI/CD runners, use a standard `docker run` invocation. Note that `media` and `dma_heap` major numbers vary by kernel and boot (check `awk '$2=="video4linux" || $2=="media" || $2=="dma_heap" {print $2, $1}' /proc/devices` on your host — for example `media` can be `235`, `238`, or `510`, and `dma_heap` can be `252` or `261`):
 
 ```bash
+# Omit -e DISPLAY / X11 mount if running headless.
 docker run -it --rm \
     --name ros2-imx500 \
-    \
-    # ── Networking ──────────────────────────────────────────────
-    --network host \                         # Required for ROS 2 DDS discovery
-    \
-    # ── Device Nodes & Udev ─────────────────────────────────────
-    -v /dev:/dev \                           # Device character nodes
-    -v /run/udev:/run/udev:ro \             # Hardware device enumeration
-    \
-    # ── Cgroup Permissions ──────────────────────────────────────
-    --device-cgroup-rule='c 81:* rmw' \     # video4linux (/dev/video*)
-    --device-cgroup-rule='c 235:* rmw' \    # media controller (standard)
-    --device-cgroup-rule='c 510:* rmw' \    # media controller (alternate kernel major)
-    --device-cgroup-rule='c 252:* rmw' \    # dma_heap (/dev/dma_heap/*)
-    --device-cgroup-rule='c 226:* rmw' \    # DRM render nodes
-    \
-    # ── Security Options ────────────────────────────────────────
-    --security-opt systempaths=unconfined \  # Unmasks /sys/firmware/devicetree
-    \
-    # ── Display Forwarding (Optional) ───────────────────────────
-    -e DISPLAY=$DISPLAY \
+    --network host \
+    -v /dev:/dev \
+    -v /run/udev:/run/udev:ro \
+    --device-cgroup-rule='c 81:* rmw' \
+    --device-cgroup-rule='c 235:* rmw' \
+    --device-cgroup-rule='c 510:* rmw' \
+    --device-cgroup-rule='c 252:* rmw' \
+    --device-cgroup-rule='c 226:* rmw' \
+    --security-opt systempaths=unconfined \
+    -e DISPLAY="$DISPLAY" \
     -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
-    \
-    ros2-imx500-rpi5:base bash
+    ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base bash
 ```
 
 ---
 
 ## 3. Orchestration with Docker Compose
 
-For persistent companion computer setups on autonomous drones, use the provided [`docker-compose.yml`](../docker-compose.yml) (defines `ros2-imx500`, `ros2-imx500-uav`, `ros2-imx500-full`, and `ros2-imx500-swarm`; note that `docker-compose.yml` uses static `device_cgroup_rules`, so prefer `./run.sh` if kernel device majors differ):
+For persistent companion computer setups on autonomous drones, use [`docker-compose.yml`](../docker-compose.yml) (defines `ros2-imx500`, `ros2-imx500-uav`, `ros2-imx500-full`, and `ros2-imx500-swarm`). Because `media` and `dma_heap` major numbers vary across reboots and kernel updates, `./run.sh` is still the recommended launcher. If you use Docker Compose, generate `.env` from `/proc/devices` first and **re-run `./scripts/gen-env.sh` after every reboot or kernel update**:
+
+```bash
+# Populate .env with your host kernel's current major numbers (re-run after every reboot/kernel update):
+./scripts/gen-env.sh
+```
 
 ```yaml
 services:
@@ -99,10 +94,11 @@ services:
     environment:
       - DISPLAY=${DISPLAY:-:0}
       - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+    # Required from .env (numbers vary by reboot/kernel; run ./scripts/gen-env.sh)
     device_cgroup_rules:
-      - "c 81:* rmw"
-      - "c 235:* rmw"
-      - "c 261:* rmw"
+      - "c ${VIDEO4LINUX_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
+      - "c ${MEDIA_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
+      - "c ${DMA_HEAP_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
 ```
 
 ### Managing the Service

@@ -11,13 +11,13 @@ Linux assigns character device major numbers dynamically for certain kernel subs
 | Subsystem | Typical Major Number | Device Nodes | Description |
 | :--- | :--- | :--- | :--- |
 | `video4linux` | `81` (static) | `/dev/video*`, `/dev/v4l-subdev*` | Video capture and subdevice controls |
-| `media` | `235` or `510` (**dynamic**) | `/dev/media*` | Media controller pipeline topology |
-| `dma_heap` | `252` or `261` (**dynamic**) | `/dev/dma_heap/*` | Hardware DMA buffer allocation pools |
+| `media` | Varies (**dynamic**, e.g. `235`, `238`, `510`) | `/dev/media*` | Media controller pipeline topology |
+| `dma_heap` | Varies (**dynamic**, e.g. `252`, `261`) | `/dev/dma_heap/*` | Hardware DMA buffer allocation pools |
 | `drm` | `226` (static) | `/dev/dri/renderD128` | Direct Rendering Manager nodes |
 
 ### What Happens With Static Cgroup Flags
 
-If a Docker container is started with hardcoded flags like `--device-cgroup-rule='c 235:* rmw'` on a host where the kernel assigned `media` to major number `510`, the container is blocked by the kernel:
+Because dynamic majors vary across kernel releases and reboots, if a Docker container is started with hardcoded flags like `--device-cgroup-rule='c 235:* rmw'` on a host where the kernel assigned `media` to `238` or `510`, the container is blocked by the kernel:
 
 ```text
 [ERROR] libcamera: Failed to open media device at /dev/media1: Operation not permitted
@@ -41,7 +41,7 @@ for n in video4linux media dma_heap; do
 done
 ```
 
-This guarantees that whether the host kernel allocates major number `235` or `510` for the media controller, the container receives the exact cgroup permissions needed on that specific boot.
+This guarantees that whatever major numbers the host kernel allocates on that boot (for example `235`, `238`, or `510` for `media`, and `252` or `261` for `dma_heap`), the container receives the exact cgroup permissions needed. If you use [`docker-compose.yml`](../docker-compose.yml) instead of `run.sh`, run `./scripts/gen-env.sh` on the host to generate `.env` from `/proc/devices`, and re-run it after every reboot or kernel update. `./run.sh` remains the recommended launcher because it reads `/proc/devices` dynamically on every launch.
 
 ---
 
