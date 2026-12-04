@@ -7,6 +7,7 @@
 [![ROS2](https://img.shields.io/badge/ROS2-Humble-blue.svg)](https://docs.ros.org/en/humble/)
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker)](https://www.docker.com/)
 [![GitHub Container Registry](https://img.shields.io/badge/GHCR-Images%20Available-green.svg)](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/pkgs/container/ros2-imx500-rpi5)
+[![Docker Hub](https://img.shields.io/badge/Docker%20Hub-abhinmadhu%2Fros2--imx500--rpi5-2496ED.svg?logo=docker)](https://hub.docker.com/r/abhinmadhu/ros2-imx500-rpi5)
 
 > Source-builds the Raspberry Pi downstream fork of **libcamera v0.7.2+rpt** (with Python bindings) inside Ubuntu 22.04 LTS, providing full Sony IMX500 12.3 MP camera access, on-chip AI neural inference, and the entire ROS 2 robotics ecosystem — all in a single reproducible Docker container.
 
@@ -150,7 +151,11 @@ The repository includes a multi-stage [`Dockerfile`](Dockerfile) supporting four
 | **`swarm`** | `swarm` | Everything in `uav` + official ArduPilot SITL (`arducopter`, `sim_vehicle.py`, MAVProxy, GPL-3.0) | **7.34 GB** | **1.86 GB** | Multi-drone ArduPilot SITL swarm simulation |
 | **`full`** | `full` | Everything in `uav` + PyTorch CPU, Ultralytics YOLO, ONNX Runtime, MAVProxy, compilers | **~6.1 GB** | **~1.38 GB** | Development workstations, model evaluation |
 
-### Pull Pre-Built Images from GHCR
+### Pull Pre-Built Images
+
+Images are published (`linux/arm64` only) to **GHCR** (source of truth) and mirrored to **Docker Hub**:
+
+**GHCR:**
 
 ```bash
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base
@@ -158,6 +163,16 @@ docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm
 docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:full
 ```
+
+**Docker Hub (`abhinmadhu/ros2-imx500-rpi5`):**
+
+```bash
+docker pull abhinmadhu/ros2-imx500-rpi5:base   # also :latest, :humble
+docker pull abhinmadhu/ros2-imx500-rpi5:uav
+docker pull abhinmadhu/ros2-imx500-rpi5:swarm
+```
+
+Version-pinned tags (such as `:1.2.1-base`, `:1.2.1-uav`, `:1.2.1-swarm`) are also available on both registries.
 
 ---
 
@@ -187,7 +202,7 @@ A clone is needed because [`run.sh`](run.sh) sets up camera device access on the
 
 ### 1. Clone a Tagged Release
 
-Use `git clone --branch <release-tag>` (see [Releases](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/releases), e.g., `v1.2.0`) so you run a tagged release rather than whatever is on `main`:
+Use `git clone --branch <release-tag>` (see [Releases](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/releases), e.g., `v1.2.1`) so you run a tagged release rather than whatever is on `main`:
 
 ```bash
 git clone --branch <release-tag> https://github.com/Abhinmadhu01/ros2-imx500-rpi5.git
@@ -201,7 +216,7 @@ cd ros2-imx500-rpi5
 
 ### 3. Run Host Checks and Launch the Container
 
-Run the host-only diagnostic check, then launch the container (`./run.sh` uses a local `ros2-imx500-rpi5:base` image if present, or pulls `ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base` automatically):
+Run the host-only diagnostic check, then launch the container (`./run.sh` uses a local `ros2-imx500-rpi5:base` image if present, or pulls `ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base` automatically; pass `IMAGE=abhinmadhu/ros2-imx500-rpi5:base ./run.sh` to pull from Docker Hub instead):
 
 ```bash
 ./scripts/doctor.sh
