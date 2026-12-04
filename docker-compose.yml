@@ -3,15 +3,13 @@
 # =============================================================================
 # NOTE ON DEVICE ACCESS
 # ---------------------
-# The cgroup rules below use STATIC device majors.  On Raspberry Pi OS the
-# actual majors for video4linux, media, and dma_heap are assigned DYNAMICALLY
-# and can vary across kernel versions (e.g. media can be 235 or 510).
+# The cgroup rules below read device majors from `.env` (no silent defaults,
+# because `media` and `dma_heap` majors change across reboots and kernel updates).
 #
-# If the camera is not detected, run the companion `run.sh` script instead —
-# it reads /proc/devices at launch time and builds the correct rules.
-#
-# Alternatively, update the numbers below by running:
-#   awk '$2=="video4linux" || $2=="media" || $2=="dma_heap" {print $2, $1}' /proc/devices
+# Re-run `./scripts/gen-env.sh` on the host after every reboot or kernel update
+# before running `docker compose`, or use `./run.sh` (recommended), which reads
+# `/proc/devices` dynamically on every launch:
+#   ./scripts/gen-env.sh
 #
 # Usage:
 #   docker compose up ros2-imx500          # base image
@@ -28,13 +26,11 @@ x-common: &common
   volumes:
     - /dev:/dev
     - /run/udev:/run/udev:ro
-  # Static cgroup rules — major numbers differ between kernels (e.g. media can
-  # be 235 or 510, dma_heap 252 or 261). Prefer ./run.sh, which reads
-  # /proc/devices dynamically on every launch, or update these numbers first.
+  # Device majors vary across reboots/kernels — run ./scripts/gen-env.sh to populate .env
   device_cgroup_rules:
-    - "c 81:* rmw"                  # video4linux  (usually 81)
-    - "c 235:* rmw"                 # media        (235 or 510 — check your kernel)
-    - "c 261:* rmw"                 # dma_heap     (commonly 261)
+    - "c ${VIDEO4LINUX_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
+    - "c ${MEDIA_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
+    - "c ${DMA_HEAP_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
   environment:
     - DISPLAY=${DISPLAY:-:0}
     - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}

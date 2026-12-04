@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-04
+
+### Added
+- Docker Hub mirror in `.github/workflows/build.yml`: every image the workflow builds is pushed to both GHCR and `<DOCKERHUB_USERNAME>/ros2-imx500-rpi5` (needs the repository variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN`).
+- `scripts/gen-env.sh` helper to generate `.env` with the host kernel's `VIDEO4LINUX_MAJOR`, `MEDIA_MAJOR`, and `DMA_HEAP_MAJOR` for `docker compose`, plus a host IMX500 firmware check in `scripts/doctor.sh`.
+
+### Changed
+- `docker-compose.yml` now requires `VIDEO4LINUX_MAJOR`, `MEDIA_MAJOR`, and `DMA_HEAP_MAJOR` from `.env` (no silent defaults) and fails with a clear message if `.env` has not been generated.
+- Made the `build-swarm` job in `.github/workflows/build.yml` manual (`workflow_dispatch` only) instead of running on every `v*` tag.
+- Reworded the host model check in `scripts/doctor.sh` to note that host models are optional since the default `.rpk` is bundled in the image.
+
+### Fixed
+- Publisher now captures `RGB888` (B,G,R in memory) so `/camera/image_raw` published as `bgr8` has correct colours; red and blue were previously swapped.
+- Removed inline `#` comments after `\` line continuations in the manual `docker run` example in `docs/running.md` so it can be pasted cleanly, and fixed `docs/building.md` to say `linux/arm64`.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

@@ -77,9 +77,10 @@ check_item "IMX500 detected on CSI port" "rpicam-hello --list-cameras 2>&1 | gre
 check_item "V4L2 video devices present" "ls /dev/video* >/dev/null 2>&1"
 check_item "Media controller devices present" "ls /dev/media* >/dev/null 2>&1"
 check_item "DMA heap devices present" "ls /dev/dma_heap/* >/dev/null 2>&1"
+check_item "Host IMX500 firmware present" "[ -f /usr/lib/firmware/imx500_firmware.fpk ] || [ -f /lib/firmware/imx500_firmware.fpk ]"
 check_item "imx500-all package installed" "dpkg -l | grep -q 'imx500-all'" false
-if ! check_item "Host imx500 models & default .rpk" "[ -d /usr/share/imx500-models ] && [ -f '${DEFAULT_MODEL}' ]" false; then
-  echo "    -> Run: sudo apt install imx500-all"
+if ! check_item "Optional host imx500 models" "[ -d /usr/share/imx500-models ] && [ -f '${DEFAULT_MODEL}' ]" false; then
+  echo "    -> Optional (default model is bundled in image). For extra host models: sudo apt install imx500-all"
 fi
 
 echo -e "\n${YELLOW}[3] Docker & Permission Checks:${NC}"

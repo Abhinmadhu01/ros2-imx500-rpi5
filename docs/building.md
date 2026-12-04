@@ -65,7 +65,7 @@ docker build --target swarm -t ros2-imx500-rpi5:swarm .
 
 ## 4. Pulling Pre-Compiled Images from GHCR
 
-Pre-compiled, verified multi-arch (`linux/arm64`) images are available directly from the GitHub Container Registry (GHCR):
+Pre-compiled, verified `linux/arm64` images are available directly from the GitHub Container Registry (GHCR):
 
 ```bash
 # Pull lightweight base image
