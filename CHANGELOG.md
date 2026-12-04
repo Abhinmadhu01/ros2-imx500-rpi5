@@ -7,7 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-04
+
 ### Added
+- Docker Hub mirror in `.github/workflows/build.yml`: every image the workflow builds is pushed to both GHCR and `<DOCKERHUB_USERNAME>/ros2-imx500-rpi5` (needs the repository variable `DOCKERHUB_USERNAME` and the secret `DOCKERHUB_TOKEN`).
 - `scripts/gen-env.sh` helper to generate `.env` with the host kernel's `VIDEO4LINUX_MAJOR`, `MEDIA_MAJOR`, and `DMA_HEAP_MAJOR` for `docker compose`, plus a host IMX500 firmware check in `scripts/doctor.sh`.
 
 ### Changed
