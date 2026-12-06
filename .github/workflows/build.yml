@@ -60,6 +60,10 @@ jobs:
           images: |
             ${{ env.IMAGE }}
             ${{ env.HUB_IMAGE }}
+          # metadata-action adds ":latest" to every step that has a type=semver tag
+          # (flavor latest=auto). Only the base step sets "latest" explicitly.
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=base
             type=raw,value=humble
@@ -86,6 +90,10 @@ jobs:
           images: |
             ${{ env.IMAGE }}
             ${{ env.HUB_IMAGE }}
+          # metadata-action adds ":latest" to every step that has a type=semver tag
+          # (flavor latest=auto). Only the base step sets "latest" explicitly.
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=uav
             type=semver,pattern={{version}}-uav
@@ -113,6 +121,10 @@ jobs:
           images: |
             ${{ env.IMAGE }}
             ${{ env.HUB_IMAGE }}
+          # metadata-action adds ":latest" to every step that has a type=semver tag
+          # (flavor latest=auto). Only the base step sets "latest" explicitly.
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=full
             type=semver,pattern={{version}}-full
@@ -171,6 +183,10 @@ jobs:
           images: |
             ${{ env.IMAGE }}
             ${{ env.HUB_IMAGE }}
+          # metadata-action adds ":latest" to every step that has a type=semver tag
+          # (flavor latest=auto). Only the base step sets "latest" explicitly.
+          flavor: |
+            latest=false
           tags: |
             type=raw,value=swarm
             type=semver,pattern={{version}}-swarm
