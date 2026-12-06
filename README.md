@@ -167,12 +167,14 @@ docker pull ghcr.io/abhinmadhu01/ros2-imx500-rpi5:full
 **Docker Hub (`abhinmadhu/ros2-imx500-rpi5`):**
 
 ```bash
-docker pull abhinmadhu/ros2-imx500-rpi5:base   # also :latest, :humble
+docker pull abhinmadhu/ros2-imx500-rpi5:latest   # same image as :base (2.3 GB)
 docker pull abhinmadhu/ros2-imx500-rpi5:uav
-docker pull abhinmadhu/ros2-imx500-rpi5:swarm
+docker pull abhinmadhu/ros2-imx500-rpi5:swarm    # includes ArduPilot SITL (7.3 GB)
 ```
 
 Version-pinned tags (such as `:1.2.1-base`, `:1.2.1-uav`, `:1.2.1-swarm`) are also available on both registries.
+
+> **Note:** The images are built for **Raspberry Pi 5 only** (`linux/arm64`). They will not run on x86 PCs, and the camera needs a Pi 5 host with the IMX500.
 
 ---
 

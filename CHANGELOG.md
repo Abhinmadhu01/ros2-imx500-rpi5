@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- README pull commands now list `:latest` explicitly and note the Raspberry Pi 5 / `linux/arm64` requirement.
+
 ### Fixed
 - `latest` pointed at the `uav` or `swarm` image instead of `base`: `docker/metadata-action` adds `latest` automatically to every step that has a `type=semver` tag. All metadata steps now set `flavor: latest=false`; only the `base` step sets `latest` explicitly.
 
