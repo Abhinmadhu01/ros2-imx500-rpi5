@@ -17,16 +17,16 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Run ShellCheck
-        run: shellcheck run.sh entrypoint.sh scripts/doctor.sh scripts/gen-env.sh
+        run: shellcheck camera/entrypoint.sh camera/scripts/start-publisher.sh imx500-firmware/install-firmware.sh
 
       - name: Run Hadolint
         uses: hadolint/hadolint-action@v3.1.0
         with:
-          dockerfile: Dockerfile
+          recursive: true
           ignore: DL3003,DL3008,DL3013,DL3059
 
       - name: Check Python syntax
-        run: python3 -m py_compile scripts/*.py examples/*.py
+        run: python3 -m py_compile scripts/*.py camera/scripts/*.py camera/examples/*.py
 
       - name: Check Markdown links
         run: python3 scripts/check_md_links.py

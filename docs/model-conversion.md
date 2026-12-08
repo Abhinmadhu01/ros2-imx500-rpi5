@@ -80,16 +80,21 @@ For immediate deployment without manual conversion, Raspberry Pi provides certif
 
 ## 4. Deploying & Testing Models on Raspberry Pi 5
 
-### Transfer Custom Model from PC to Pi
+### Put the Model on the Device
+
+The `camera` service mounts the `models` volume at `/models`, and the publisher searches `/models` for `model_path`. The volume survives updates. To fill it, download the model from a service shell (`balena device ssh <device-uuid> camera`):
+
 ```bash
-scp yolo11n.rpk <user>@<pi-ip>:~/models/
+sudo curl -fL -o /models/yolo11n.rpk https://<your-host>/yolo11n.rpk
 ```
 
+Alternatively, bake the model into the image by adding a `COPY` line to the [`Dockerfile`](../camera/Dockerfile) and pushing a new release.
+
 ### Probe Model with `imx500_probe.py`
-Before starting the ROS 2 node, verify that the camera DSP accepts and executes the model:
+Before starting the ROS 2 node, verify that the camera DSP accepts and executes the model. The publisher holds the camera, so stop it first (see [Shell Access](running.md#3-shell-access)), then run from a service shell:
 
 ```bash
-./run.sh -v $HOME/models:/models -- python3 examples/imx500_probe.py /models/yolo11n.rpk 10
+python3 examples/imx500_probe.py /models/yolo11n.rpk 10
 ```
 
 Expected output:
@@ -110,7 +115,7 @@ Expected output:
 
 ### Launch ROS 2 Publisher with the Model
 ```bash
-./run.sh -v $HOME/models:/models -- python3 scripts/imx500_publisher.py --ros-args -p model_path:=/models/yolo11n.rpk
+balena env set IMX500_MODEL yolo11n.rpk --device <device-uuid>
 ```
 
 ---

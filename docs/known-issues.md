@@ -18,34 +18,39 @@ A detailed technical summary of architectural constraints, hardware prerequisite
 
 ---
 
-## 2. Host Operating System Constraints
+## 2. Host Operating System: balenaOS
 
-- **Raspberry Pi OS Host Is Mandatory**: The host operating system must run Raspberry Pi OS (Debian 12 Bookworm or 13 Trixie 64-bit). The downstream Raspberry Pi kernel contains proprietary driver modules (`imx500.ko` and `pisp_be.ko`) not present in generic Linux distributions.
-- **Why Ubuntu Host Fails**: Canonical's official Ubuntu Server for Raspberry Pi does not package the `imx500-all` firmware blobs or downstream PiSP media controller patches. Attempting to run on bare-metal Ubuntu results in unmapped CSI devices.
-- **The Container Architecture Solution**: By running Raspberry Pi OS on the bare metal host and containerizing Ubuntu 22.04 + ROS 2 Humble in Docker, you get the best of both worlds: complete hardware driver support from the host and full ROS 2 Humble package compatibility in user-space.
+- **No host setup**: The device runs balenaOS for `raspberrypi5`, which builds the downstream Raspberry Pi kernel (with the `imx500` and PiSP drivers) and its device tree overlays. The camera is enabled with the `BALENA_HOST_CONFIG_camera_auto_detect` config variable, and the sensor firmware comes from the `imx500-firmware` service. See [balena Device Setup](balena-setup.md).
+- **Kernel features follow the balenaOS release**: Camera support depends on the kernel in your balenaOS version, not on this repository. balena notes that newer releases may change which firmware and modules ship, so test camera detection before rolling an OS update out to a fleet ([Enabling hardware peripherals on balenaOS](https://docs.balena.io/learn/more/tutorials/enabling-hardware-peripherals-on-balenaos)).
+- **Extra firmware requirements**: The `imx500-firmware` service relies on balena's extra-firmware feature, which needs **balenaOS v6.10.7+ and Supervisor v17.5.2+** ([docs](https://docs.balena.io/learn/develop/extra-firmware/)).
+- **Auto-detect, not `dtoverlay=imx500`**: The [balena-pi-cameras](https://github.com/balenasolutions/balena-pi-cameras) example reports that the AI Camera was detected through `camera_auto_detect=1` but not through the `imx500` overlay on balenaOS.
+- **Privileged camera container**: balena supports neither `device_cgroup_rules` nor bind-mounting `/dev`, so the camera service runs privileged. See [Device Access](devices.md) and [SECURITY.md](../SECURITY.md).
 
 ---
 
 ## 3. Kernel CMA Memory Exhaustion
 
-- **The Limitation**: The Linux kernel's default Contiguous Memory Allocator (`linux,cma`) pool on Raspberry Pi OS is allocated only **64 MB**.
+- **The Limitation**: The default Contiguous Memory Allocator (`linux,cma`) pool on Raspberry Pi 5 kernels is small (**64 MB** on Raspberry Pi OS).
 - **The Failure Mode**: High-resolution 12 MP camera captures or multi-buffer queues in `picamera2` exhaust 64 MB almost immediately, causing `OSError: [Errno 12] Cannot allocate memory`.
-- **The Mitigation**: Handled automatically by [`entrypoint.sh`](../entrypoint.sh) via symlinking `/dev/dma_heap/vidbuf_cached` to `/dev/dma_heap/system`. If running standalone without the entrypoint, you must create this symlink manually.
+- **The Mitigation**: Handled automatically by [`entrypoint.sh`](../camera/entrypoint.sh) via symlinking `/dev/dma_heap/vidbuf_cached` to `/dev/dma_heap/system`. If you override the entrypoint, you must create this symlink manually.
 
 ---
 
 ## 4. Container Storage Footprint
 
-The Docker images range from lightweight to full-featured:
+Each service is a separate image. Only `camera` and `imx500-firmware` run by default:
 
-| Build Target | Disk Footprint | Download Size | Optimization Guidance |
-| :--- | :--- | :--- | :--- |
-| **`base`** | **2.33 GB** | **558 MB** | Minimal footprint for single-purpose perception publishers. |
-| **`uav`** | **2.70 GB** | **637 MB** | Optimized companion computer flight image (includes MAVROS and GStreamer). |
-| **`full`** | **~6.1 GB** | **~1.38 GB** | Contains PyTorch (CPU), Ultralytics, and build toolchains. Use an SD card or NVMe SSD of at least 32 GB. |
+| Service | Size (local arm64 build) | Guidance |
+| :--- | :--- | :--- |
+| **`camera`** | **2.37 GB** | Always deployed. Minimal footprint for the perception publisher. |
+| **`uav`** | **2.17 GB** | Companion computer flight tools (MAVROS, AprilTag, GStreamer). |
+| **`full`** | **4.87 GB** | PyTorch (CPU), Ultralytics and build toolchains. |
+| **`swarm`** | **6.53 GB** | ArduPilot SITL. |
+
+All ROS 2 images share the `ros:humble-ros-core` base layers, which balenaOS stores once.
 
 > [!TIP]
-> For production flight deployments where SD card space is limited, deploy the **`uav`** or **`base`** target. Only deploy **`full`** on test benches where local PyTorch development and YOLO training are required.
+> For production flight deployments where SD card space is limited, enable only **`uav`** alongside `camera`. Enable **`full`** or **`swarm`** on test benches, with an SD card or NVMe SSD of at least 32 GB.
 
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report an issue with the ros2-imx500-rpi5 Docker image
+about: Report an issue with the ros2-imx500-rpi5 balena fleet or image
 title: "[BUG] "
 labels: bug
 assignees: ''
@@ -10,8 +10,8 @@ assignees: ''
 A clear and concise description of what the bug is.
 
 ## Steps to Reproduce
-1. Build / pull the image: `...`
-2. Run: `...`
+1. Deploy: `balena push ...` / Deploy with balena button / ...
+2. Variables set: `...`
 3. Execute: `...`
 4. See error
 
@@ -28,22 +28,17 @@ What actually happened. Paste the full error output.
 | Field | Value |
 |-------|-------|
 | Pi model | e.g. Raspberry Pi 5 8GB |
-| OS | e.g. Raspberry Pi OS Bookworm 64-bit |
-| Kernel | `uname -r` output |
-| Docker version | `docker --version` output |
-| Image tag | e.g. `ros2-imx500-rpi5:base` |
-| How you launched | `run.sh` / `docker compose` / manual `docker run` |
+| balenaOS version | from the device page in the dashboard |
+| Supervisor version | from the device page in the dashboard |
+| Services enabled | e.g. `camera`, `uav` |
+| How you deployed | Deploy with balena button / `balena push` / local mode |
+| Variables set | e.g. `IMX500_MODEL=...` |
 
 ## Camera Diagnostics
 
-Please run these **on the host** (outside Docker) and paste the output:
+Please run these in a **host OS** shell (`balena device ssh <device-uuid>`) and paste the output:
 
-### `cam -l`
-```
-paste output here
-```
-
-### `rpicam-hello --list-cameras`
+### `dmesg | grep -i -E "imx500|rp1-cfe|firmware"`
 ```
 paste output here
 ```
@@ -53,7 +48,7 @@ paste output here
 paste output here
 ```
 
-### `awk '$2=="video4linux" || $2=="media" || $2=="dma_heap"' /proc/devices`
+### Logs of the `imx500-firmware` service
 ```
 paste output here
 ```

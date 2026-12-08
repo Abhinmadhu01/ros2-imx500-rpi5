@@ -1,6 +1,6 @@
 # IMX500 ROS 2 Publisher Node
 
-The [`imx500_publisher.py`](../scripts/imx500_publisher.py) node is a high-performance Python node that bridges the Sony IMX500 camera and on-chip neural accelerator to ROS 2 Humble.
+The [`imx500_publisher.py`](../camera/scripts/imx500_publisher.py) node is a high-performance Python node that bridges the Sony IMX500 camera and on-chip neural accelerator to ROS 2 Humble.
 
 It publishes raw camera frames as `sensor_msgs/Image` at **30.0 FPS** while simultaneously outputting real-time neural network bounding boxes as `vision_msgs/Detection2DArray` with zero CPU inference overhead.
 
@@ -81,19 +81,22 @@ Without intelligent caching, intermediate video frames would publish empty detec
 ## 5. Launching the Publisher Node
 
 ### Default Launch (MobileNet SSD 320x320)
+
+On balena the publisher is the `camera` service's default command ([`scripts/start-publisher.sh`](../camera/scripts/start-publisher.sh)), so it starts on boot with no action needed.
+
+### Custom Model & Resolution
+
+Set fleet or device variables instead of passing `--ros-args` (see [Running on balena](running.md#1-configuring-with-fleet--device-variables)):
+
 ```bash
-./run.sh -- python3 scripts/imx500_publisher.py
+balena env set IMX500_RESOLUTION 640x480 --fleet ros2-imx500
+balena env set IMX500_FPS 30 --fleet ros2-imx500
+balena env set IMX500_MODEL yolo11n.rpk --fleet ros2-imx500
+balena env set IMX500_CONF_THRESHOLD 0.55 --fleet ros2-imx500
+balena env set IMX500_TARGET_LABEL person --fleet ros2-imx500
 ```
 
-### Custom Model & Resolution Launch
-```bash
-./run.sh -- python3 scripts/imx500_publisher.py --ros-args \
-  -p resolution:=640x480 \
-  -p fps:=30 \
-  -p model_path:=/usr/share/imx500-models/imx500_network_nanodet_plus_416x416_pp.rpk \
-  -p conf_threshold:=0.55 \
-  -p target_label:=person
-```
+The script runs `python3 scripts/imx500_publisher.py --ros-args -p ...` with those values, so you can still launch the node by hand from a service shell in the same way.
 
 ### Runtime Dynamic Reconfiguration
 Parameters can be tuned dynamically during flight without restarting the node:

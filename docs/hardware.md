@@ -8,7 +8,7 @@ Complete hardware reference for connecting the Sony IMX500 AI Camera to the Rasp
 
 | Component | Model / Specification | Purpose |
 | :--- | :--- | :--- |
-| **Single Board Computer** | Raspberry Pi 5 Model B (8 GB recommended) | Host computer running Docker, ROS 2 Humble, and Picamera2 |
+| **Single Board Computer** | Raspberry Pi 5 Model B (8 GB recommended) | Runs balenaOS and the ROS 2 Humble + Picamera2 container |
 | **Vision Sensor** | Sony IMX500 AI Camera (Raspberry Pi AI Camera) | 12.3 MP sensor with built-in neural network accelerator |
 | **Thermal Solution** | Raspberry Pi Active Cooler | Aluminum heatsink with temperature-controlled PWM blower fan |
 | **CSI Interconnect** | 22-pin to 15-pin FPC Ribbon Cable (200 mm / 500 mm) | High-speed MIPI CSI-2 video & I2C control bus |
@@ -95,7 +95,7 @@ Under continuous 30 FPS camera capture and ROS message transport, the Broadcom B
 
 <div align="center">
 
-| [Previous: **01 - Host Setup Guide**](host-setup.md) | [**Documentation Roadmap**](../README.md#documentation-roadmap) | [Next: **03 - Device Access & Dynamic Cgroups**](devices.md) |
+| [Previous: **01 - balena Device Setup**](balena-setup.md) | [**Documentation Roadmap**](../README.md#documentation-roadmap) | [Next: **03 - Device Access, Firmware & DMA Heaps**](devices.md) |
 | :--- | :---: | ---: |
 
 </div>

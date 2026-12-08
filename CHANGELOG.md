@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- balena deployment: a "Deploy with balena" button in the README, `balena.yml` (Raspberry Pi 5 fleet, `BALENA_HOST_CONFIG_camera_auto_detect=1`, publisher variables), and a balena `docker-compose.yml` with the `camera` service, a one-shot `imx500-firmware` service, and optional `uav`, `full` and `swarm` services.
+- `imx500-firmware/`: downloads Raspberry Pi's `imx500-firmware` package at build time (SHA256-pinned), installs `imx500_loader.fpk` / `imx500_firmware.fpk` into balena's extra-firmware volume, and reboots the device once on first install (`IMX500_FIRMWARE_REBOOT=0` to opt out).
+- `scripts/start-publisher.sh`: default service command that maps the `IMX500_MODEL`, `IMX500_RESOLUTION`, `IMX500_FPS`, `IMX500_CONF_THRESHOLD`, `IMX500_TARGET_CLASS` and `IMX500_TARGET_LABEL` variables to publisher parameters.
+- `docs/balena-setup.md` replaces `docs/host-setup.md`.
+- `uav`, `full` and `swarm` can run as separate optional services next to `camera`, sharing topics over DDS (`network_mode: host`, `ipc: host`).
+
 ### Changed
+- **Breaking:** the 400-line multi-stage `Dockerfile` is split into one directory per service: `camera/`, `uav/`, `full/`, `swarm/` and `imx500-firmware/`. `camera/` holds the former `base` stage plus `entrypoint.sh`, `bashrc`, `scripts/imx500_publisher.py`, `scripts/start-publisher.sh` and `examples/`. `uav`, `full` and `swarm` now start from `ros:humble-ros-core` instead of `base`, so the published `:uav`, `:full` and `:swarm` images no longer include libcamera or the publisher, and `uav` / `full` run as root. CI builds each directory as its own context, and the published tags are unchanged.
+- The device now runs balenaOS instead of Raspberry Pi OS + Docker. `docker-compose.yml` is a balena composition: the camera service is `privileged` with host networking (balena supports neither `device_cgroup_rules` nor host bind mounts), and settings come from fleet / device variables.
+- `entrypoint.sh` starts `udevd` in its own network namespace and replays `media` / `video4linux` events, replacing the host `/run/udev` bind mount. The camera image now installs `udev`.
+- Docs (`devices.md`, `running.md`, `building.md`, `troubleshooting.md`, `known-issues.md`, `publisher-node.md`, `model-conversion.md`), `SECURITY.md`, `CONTRIBUTING.md`, issue / PR templates and CI lint targets updated for balena.
 - README pull commands now list `:latest` explicitly and note the Raspberry Pi 5 / `linux/arm64` requirement.
+
+### Removed
+- `run.sh`, `scripts/gen-env.sh`, `scripts/doctor.sh` and the `.env` device-major workflow. balenaOS, `balena.yml` and the compose file now cover host setup, device access and diagnostics.
 
 ### Fixed
 - `latest` pointed at the `uav` or `swarm` image instead of `base`: `docker/metadata-action` adds `latest` automatically to every step that has a `type=semver` tag. All metadata steps now set `flavor: latest=false`; only the `base` step sets `latest` explicitly.

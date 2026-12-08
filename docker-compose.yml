@@ -1,77 +1,97 @@
 # =============================================================================
-# docker-compose.yml — ros2-imx500-rpi5
+# docker-compose.yml — ros2-imx500-rpi5 on balena (Raspberry Pi 5)
 # =============================================================================
-# NOTE ON DEVICE ACCESS
-# ---------------------
-# The cgroup rules below read device majors from `.env` (no silent defaults,
-# because `media` and `dma_heap` majors change across reboots and kernel updates).
+# Deploy with `balena push <fleet>` or the "Deploy with balena" button in the
+# README. Nothing needs installing or editing on the device itself:
+#   - balenaOS ships the imx500 kernel driver and device tree overlays
+#   - balena.yml sets BALENA_HOST_CONFIG_camera_auto_detect=1 (config.txt)
+#   - imx500-firmware installs the sensor firmware
+#   - camera runs the ROS 2 publisher on /camera/image_raw and /detections
 #
-# Re-run `./scripts/gen-env.sh` on the host after every reboot or kernel update
-# before running `docker compose`, or use `./run.sh` (recommended), which reads
-# `/proc/devices` dynamically on every launch:
-#   ./scripts/gen-env.sh
-#
-# Usage:
-#   docker compose up ros2-imx500          # base image
-#   docker compose run --rm ros2-imx500 bash
-#   docker compose run --rm ros2-imx500-full python3 my_script.py
+# One directory per service. The ROS 2 services talk to each other over DDS,
+# so only camera/ needs camera access. uav, full and swarm are optional:
+# uncomment the ones you want (full and swarm are several GB each).
+# Settings are fleet or device variables; see docs/running.md.
 # =============================================================================
+version: "2.4"
 
-x-common: &common
-  network_mode: host
-  stdin_open: true
-  tty: true
-  security_opt:
-    - systempaths=unconfined        # access /sys/firmware/devicetree
-  volumes:
-    - /dev:/dev
-    - /run/udev:/run/udev:ro
-  # Device majors vary across reboots/kernels — run ./scripts/gen-env.sh to populate .env
-  device_cgroup_rules:
-    - "c ${VIDEO4LINUX_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
-    - "c ${MEDIA_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
-    - "c ${DMA_HEAP_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
-  environment:
-    - DISPLAY=${DISPLAY:-:0}
-    - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
+volumes:
+  # Custom .rpk models. The publisher also looks in /models for model_path.
+  models:
 
 services:
-  # ---------- Base image (slim — ROS2 + libcamera + picamera2 + colcon) ----------
-  ros2-imx500:
-    <<: *common
-    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: base
-    container_name: ros2-imx500
+  # One-shot: copies imx500_loader.fpk / imx500_firmware.fpk into balenaOS's
+  # extra-firmware volume, then reboots the device once (first install only).
+  imx500-firmware:
+    build: ./imx500-firmware
+    restart: "no"
+    labels:
+      # Mounts the extra-firmware volume at /extra-firmware; balenaOS adds it to
+      # the kernel firmware search path. Only this service writes to it.
+      # https://docs.balena.io/learn/develop/extra-firmware/
+      io.balena.features.extra-firmware: "1"
+      # Needed only for the one-off reboot after the first firmware install.
+      io.balena.features.supervisor-api: "1"
 
-  # ---------- UAV image (MAVROS + AprilTag + GStreamer RTMP) ----------
-  ros2-imx500-uav:
-    <<: *common
-    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: uav
-    container_name: ros2-imx500-uav
+  camera:
+    build: ./camera
+    # No depends_on imx500-firmware: that service exits once done, and the
+    # kernel only requests the firmware when a stream starts. If it isn't there
+    # yet, the publisher exits and the Supervisor restarts it.
+    # WARNING: privileged mode disables ALL container security boundaries.
+    # It is needed because libcamera has to open /dev/media*, /dev/video*,
+    # /dev/v4l-subdev* and /dev/dma_heap/*, whose major numbers are assigned
+    # dynamically, and read /sys/firmware/devicetree. balena does not support
+    # bind-mounting /dev or device_cgroup_rules, so there is no narrower option.
+    # Keep this to the camera service only.
+    # https://docs.balena.io/learn/develop/hardware/
+    privileged: true
+    # Host networking so ROS 2 (DDS) discovery reaches nodes on other machines,
+    # e.g. a laptop running rqt or RViz. Bridge networking blocks the multicast
+    # discovery traffic. This exposes the device's network interfaces to the container.
+    network_mode: host
+    # Shared /dev/shm so Fast DDS shared-memory transport works between the ROS
+    # services on this device. Without it they discover each other but
+    # exchange no data.
+    ipc: host
+    volumes:
+      - models:/models
+    environment:
+      ROS_DOMAIN_ID: "42"
+    command: ["/home/ros/scripts/start-publisher.sh"]
 
-  # ---------- Full image (torch + ultralytics + MAVProxy + scipy) ----------
-  ros2-imx500-full:
-    <<: *common
-    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:full
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: full
-    container_name: ros2-imx500-full
+  # ---------------------------------------------------------------------------
+  # Optional services. Each idles so you can open a shell in it from the
+  # dashboard terminal or with `balena device ssh <uuid> <service>`.
+  # ---------------------------------------------------------------------------
 
-  # ---------- Swarm image (uav + official ArduPilot SITL) ----------
-  ros2-imx500-swarm:
-    <<: *common
-    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: swarm
-    container_name: ros2-imx500-swarm
+  # MAVROS, AprilTag, GStreamer streaming. Set MAV_DEVICE and LAPTOP_IP as variables.
+  # uav:
+  #   build: ./uav
+  #   network_mode: host
+  #   ipc: host
+  #   # Map your flight controller's serial port. The container won't start if
+  #   # the device node doesn't exist, so match it to your hardware.
+  #   devices:
+  #     - "/dev/ttyACM0:/dev/ttyACM0"
+  #   environment:
+  #     ROS_DOMAIN_ID: "42"
+  #   command: ["sleep", "infinity"]
+
+  # PyTorch (CPU), Ultralytics (AGPL-3.0), ONNX Runtime, MAVProxy. Several GB.
+  # full:
+  #   build: ./full
+  #   network_mode: host
+  #   ipc: host
+  #   environment:
+  #     ROS_DOMAIN_ID: "42"
+  #   command: ["sleep", "infinity"]
+
+  # ArduPilot SITL (GPL-3.0) for multi-drone simulation. Several GB.
+  # swarm:
+  #   build: ./swarm
+  #   network_mode: host
+  #   ipc: host
+  #   environment:
+  #     ROS_DOMAIN_ID: "42"
+  #   command: ["sleep", "infinity"]

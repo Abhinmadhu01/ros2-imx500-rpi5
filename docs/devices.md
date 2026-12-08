@@ -1,107 +1,99 @@
-# Device Access, Dynamic Cgroups & DMA Heaps
+# Device Access, Firmware & DMA Heaps on balena
 
-Running hardware-accelerated cameras inside Docker without `--privileged` requires mapping device nodes, configuring character device cgroups, and managing kernel memory heaps.
+How the `camera` container reaches the camera hardware on balenaOS, and why each piece is needed.
 
 ---
 
-## 1. The Dynamic Major Number Problem
+## 1. Device Nodes and Privileged Mode
 
-Linux assigns character device major numbers dynamically for certain kernel subsystems. On Raspberry Pi 5 kernels (Linux 6.6+ and 6.18+), major numbers for camera subsystems frequently shift across kernel upgrades and system reboots:
+libcamera needs these device nodes:
 
-| Subsystem | Typical Major Number | Device Nodes | Description |
+| Subsystem | Major number | Device nodes | Description |
 | :--- | :--- | :--- | :--- |
 | `video4linux` | `81` (static) | `/dev/video*`, `/dev/v4l-subdev*` | Video capture and subdevice controls |
-| `media` | Varies (**dynamic**, e.g. `235`, `238`, `510`) | `/dev/media*` | Media controller pipeline topology |
-| `dma_heap` | Varies (**dynamic**, e.g. `252`, `261`) | `/dev/dma_heap/*` | Hardware DMA buffer allocation pools |
-| `drm` | `226` (static) | `/dev/dri/renderD128` | Direct Rendering Manager nodes |
+| `media` | **dynamic** | `/dev/media*` | Media controller pipeline topology |
+| `dma_heap` | **dynamic** | `/dev/dma_heap/*` | DMA buffer allocation pools |
 
-### What Happens With Static Cgroup Flags
+The `media` and `dma_heap` major numbers are assigned by the kernel at boot, so a fixed `device_cgroup_rules` entry can't be relied on. The plain-Docker version of this project worked around that with a launcher script that read `/proc/devices` before every start. On balena that approach isn't available:
 
-Because dynamic majors vary across kernel releases and reboots, if a Docker container is started with hardcoded flags like `--device-cgroup-rule='c 235:* rmw'` on a host where the kernel assigned `media` to `238` or `510`, the container is blocked by the kernel:
+- the Supervisor does not support [`device_cgroup_rules`](https://docs.balena.io/reference/supervisor/docker-compose/), and
+- host bind mounts such as `/dev:/dev` and `/run/udev` are not allowed.
 
-```text
-[ERROR] libcamera: Failed to open media device at /dev/media1: Operation not permitted
-[ERROR] picamera2: No cameras found on system
-```
+The camera service therefore runs with `privileged: true` (see the `WARNING` comment in [`docker-compose.yml`](../docker-compose.yml)). This gives the container every device node and an unmasked `/sys/firmware/devicetree`, which libcamera reads to match the IMX500 with the PiSP back end. It also removes the container's security boundary, so:
+
+- only the `camera` service is privileged. `imx500-firmware` is not.
+- treat code running in `camera` as trusted with the device (see [SECURITY.md](../SECURITY.md)).
 
 ---
 
-## 2. Dynamic Major Number Detection (`run.sh`)
+## 2. udev Inside the Container
 
-To eliminate hardcoded assumptions, the provided [`run.sh`](../run.sh) script queries `/proc/devices` dynamically at runtime before launching Docker:
+libcamera only uses camera devices that udev reports as initialised. On a plain Docker host this came from bind-mounting the host's `/run/udev`, which balena does not allow. Instead, [`entrypoint.sh`](../camera/entrypoint.sh) starts `udevd` inside the container and replays `add` events for the `media` and `video4linux` subsystems only:
 
 ```bash
-# Dynamically inspect /proc/devices on the host at launch time:
-rules=()
-for n in video4linux media dma_heap; do
-  m=$(awk -v n="$n" '$2==n {print $1}' /proc/devices)
-  if [ -n "$m" ]; then
-    rules+=(--device-cgroup-rule="c ${m}:* rmw")
-  fi
-done
+sudo -n unshare --net /lib/systemd/systemd-udevd --daemon
+sudo -n udevadm trigger --action=add --subsystem-match=media --subsystem-match=video4linux
+sudo -n udevadm settle --timeout=10
 ```
 
-This guarantees that whatever major numbers the host kernel allocates on that boot (for example `235`, `238`, or `510` for `media`, and `252` or `261` for `dma_heap`), the container receives the exact cgroup permissions needed. If you use [`docker-compose.yml`](../docker-compose.yml) instead of `run.sh`, run `./scripts/gen-env.sh` on the host to generate `.env` from `/proc/devices`, and re-run it after every reboot or kernel update. `./run.sh` remains the recommended launcher because it reads `/proc/devices` dynamically on every launch.
+This follows balena's base images with `UDEV=on`, including running `udevd` in its own network namespace so it never acts on the host's network interfaces ([balenalib reference](https://docs.balena.io/reference/base-images/balena-base-images-reference/#working-with-dynamically-plugged-devices)). The difference is that only the camera subsystems are replayed.
 
 ---
 
-## 3. DMA Heap Allocation & The CMA Pool Limit
+## 3. IMX500 Sensor Firmware
 
-Image sensor buffers are allocated via Linux Direct Memory Access (DMA) heaps. The allocation sequence behaves as follows:
+The `imx500` kernel driver requests two firmware files the first time a stream starts with a neural network loaded ([driver source](https://github.com/raspberrypi/linux/blob/rpi-6.12.y/drivers/media/i2c/imx500.c)):
+
+- `imx500_loader.fpk`
+- `imx500_firmware.fpk`
+
+balenaOS does not ship them, and its root filesystem is read-only. The [`imx500-firmware`](../imx500-firmware/Dockerfile) service:
+
+1. downloads Raspberry Pi's `imx500-firmware` package at build time and checks its pinned SHA256,
+2. copies the two files into the `extra-firmware` volume, which balenaOS adds to the kernel firmware search path (enabled by the `io.balena.features.extra-firmware` label; see [Extra firmware](https://docs.balena.io/learn/develop/extra-firmware/)),
+3. asks the Supervisor for a single reboot after the first install, as the balena docs require. It needs the `io.balena.features.supervisor-api` label for that.
+
+The `.rpk` network models are different: picamera2 passes them to the driver from userspace through a V4L2 control, so they live in the container (`/usr/share/imx500-models`, or the `models` volume at `/models`).
+
+> [!NOTE]
+> The firmware package is "All rights reserved" by Raspberry Pi. It is fetched from Raspberry Pi's apt repository when your fleet builds, the same way `apt install imx500-all` would on Raspberry Pi OS. It is not stored in this repository or in the published GHCR / Docker Hub images.
+
+---
+
+## 4. DMA Heap Allocation & the CMA Pool Limit
+
+Image sensor buffers are allocated through Linux DMA heaps:
 
 ```mermaid
 flowchart TD
     A["picamera2 / libcamera requests buffer"] --> B{"Check for /dev/dma_heap/vidbuf_cached"}
-    B -- "Found (Symlink to system heap)" --> C["Allocate from standard system RAM<br/>(Gigabytes available, zero errors)"]
+    B -- "Found (Symlink to system heap)" --> C["Allocate from standard system RAM"]
     B -- "Not Found" --> D["Fallback: /dev/dma_heap/linux,cma"]
-    D --> E{"Is CMA buffer exhausted?<br/>(Only 64 MB allocated)"}
-    E -- "Yes" --> F["CRASH: OSError: [Errno 12] Cannot allocate memory"]
+    D --> E{"Is CMA pool exhausted?"}
+    E -- "Yes" --> F["OSError: [Errno 12] Cannot allocate memory"]
 ```
 
-### The Fix in `entrypoint.sh`
-
-The host's default Contiguous Memory Allocator (`linux,cma`) pool is only **64 MB**, which is quickly exhausted by multi-frame 12 MP camera buffers. 
-
-To resolve this permanently, [`entrypoint.sh`](../entrypoint.sh) executes on container startup:
+On Raspberry Pi OS, a udev rule creates `vidbuf_cached`. A container's `/dev` doesn't have it, so [`entrypoint.sh`](../camera/entrypoint.sh) creates it on every start:
 
 ```bash
-# Map vidbuf_cached to the unlimited system DMA heap:
 if [ -e /dev/dma_heap/system ] && [ ! -e /dev/dma_heap/vidbuf_cached ]; then
-    ln -sf system /dev/dma_heap/vidbuf_cached
+    sudo -n ln -sf system /dev/dma_heap/vidbuf_cached
 fi
 ```
 
-This ensures that camera frames are backed by general system RAM, completely preventing `Errno 12 Cannot allocate memory`.
-
 ---
 
-## 4. Required Mounts & Security Flags
+## 5. Networking
 
-To enable unhindered camera operation without exposing full root host privileges:
+Every ROS 2 service (`camera`, `uav`, `full`, `swarm`) uses `network_mode: host` so DDS multicast discovery reaches the other services and machines on the network, such as a laptop running `rqt_image_view` or RViz. This is the same choice balena's own ROS 2 examples make ([ros-balena-supervisor](https://github.com/balenasolutions/ros-balena-supervisor/blob/master/docker-compose.yml)).
 
-### 1. Device Tree Unmasking
-```bash
---security-opt systempaths=unconfined
-```
-*Why it is needed*: Docker by default masks `/sys/firmware` inside containers for security isolation. However, Raspberry Pi's `libcamera` relies on reading `/sys/firmware/devicetree` to enumerate CSI bridge endpoints and match the Sony IMX500 sensor with the PiSP back-end.
-
-### 2. Device Filesystem Mapping
-```bash
--v /dev:/dev
-```
-*Why it is needed*: Gives the container access to `/dev/video*`, `/dev/media*`, `/dev/dma_heap/*`, and serial telemetry ports (e.g., `/dev/ttyUSB0` or `/dev/ttyAMA0`).
-
-### 3. Udev Database Mapping
-```bash
--v /run/udev:/run/udev:ro
-```
-*Why it is needed*: Libcamera queries the host `udev` database to identify hardware capabilities, camera indices, and driver bindings.
+They also use `ipc: host`. Fast DDS uses shared memory for nodes on the same machine, and with a separate `/dev/shm` per container the services discover each other but then exchange no data. `ros-balena-supervisor` solves the same problem by forcing UDP transport with a Fast DDS profile instead. That is the alternative if you'd rather not share the host IPC namespace, at the cost of copying every image frame over loopback UDP.
 
 ---
 
 <div align="center">
 
-| [Previous: **02 - Hardware & Avionics Setup**](hardware.md) | [**Documentation Roadmap**](../README.md#documentation-roadmap) | [Next: **04 - Multi-Stage Container Builds**](building.md) |
+| [Previous: **02 - Hardware & Avionics Setup**](hardware.md) | [**Documentation Roadmap**](../README.md#documentation-roadmap) | [Next: **04 - Service Images & Builds**](building.md) |
 | :--- | :---: | ---: |
 
 </div>

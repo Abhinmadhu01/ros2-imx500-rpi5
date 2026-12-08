@@ -1,0 +1,26 @@
+name: ros2-imx500-rpi5
+type: sw.application
+version: 1.2.1
+description: >-
+  ROS 2 Humble with the Raspberry Pi AI Camera (Sony IMX500) on a Raspberry
+  Pi 5. Publishes camera frames on /camera/image_raw and on-sensor neural
+  network detections on /detections, with no host setup.
+assets:
+  repository:
+    type: blob.asset
+    data:
+      url: 'https://github.com/samuel-duffield1/ros2-imx500-rpi5'
+data:
+  applicationConfigVariables:
+    # Writes camera_auto_detect=1 to config.txt so the firmware loads the
+    # imx500 overlay for the AI Camera.
+    - BALENA_HOST_CONFIG_camera_auto_detect: 1
+  applicationEnvironmentVariables:
+    - ROS_DOMAIN_ID: 42
+    - IMX500_MODEL: imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk
+    - IMX500_RESOLUTION: 640x480
+    - IMX500_FPS: 30
+    - IMX500_CONF_THRESHOLD: 0.5
+  defaultDeviceType: raspberrypi5
+  supportedDeviceTypes:
+    - raspberrypi5

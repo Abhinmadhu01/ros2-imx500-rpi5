@@ -70,13 +70,12 @@ jobs:
             type=raw,value=latest
             type=semver,pattern={{version}}-base
 
-      # Build & Push Base Image (Slim)
+      # Build & Push Base Image (camera/ directory)
       - name: Build and push Base image
         uses: docker/build-push-action@v5
         with:
-          context: .
+          context: camera
           platforms: linux/arm64
-          target: base
           push: true
           tags: ${{ steps.meta_base.outputs.tags }}
           labels: ${{ steps.meta_base.outputs.labels }}
@@ -102,15 +101,12 @@ jobs:
       - name: Build and push UAV image
         uses: docker/build-push-action@v5
         with:
-          context: .
+          context: uav
           platforms: linux/arm64
-          target: uav
           push: true
           tags: ${{ steps.meta_uav.outputs.tags }}
           labels: ${{ steps.meta_uav.outputs.labels }}
-          cache-from: |
-            type=gha,scope=uav
-            type=gha,scope=base
+          cache-from: type=gha,scope=uav
           cache-to: type=gha,mode=max,scope=uav
 
       - name: Extract metadata (full)
@@ -134,15 +130,12 @@ jobs:
         if: ${{ inputs.build_full }}
         uses: docker/build-push-action@v5
         with:
-          context: .
+          context: full
           platforms: linux/arm64
-          target: full
           push: true
           tags: ${{ steps.meta_full.outputs.tags }}
           labels: ${{ steps.meta_full.outputs.labels }}
-          cache-from: |
-            type=gha,scope=full
-            type=gha,scope=uav
+          cache-from: type=gha,scope=full
           cache-to: type=gha,mode=min,scope=full
 
   build-swarm:
@@ -191,18 +184,15 @@ jobs:
             type=raw,value=swarm
             type=semver,pattern={{version}}-swarm
 
-      # Build & Push Swarm Image (uav + official ArduPilot SITL)
+      # Build & Push Swarm Image (official ArduPilot SITL)
       - name: Build and push Swarm image
         uses: docker/build-push-action@v5
         with:
-          context: .
+          context: swarm
           platforms: linux/arm64
-          target: swarm
           push: true
           tags: ${{ steps.meta_swarm.outputs.tags }}
           labels: ${{ steps.meta_swarm.outputs.labels }}
-          cache-from: |
-            type=gha,scope=swarm
-            type=gha,scope=uav
+          cache-from: type=gha,scope=swarm
           cache-to: type=gha,mode=min,scope=swarm
 
