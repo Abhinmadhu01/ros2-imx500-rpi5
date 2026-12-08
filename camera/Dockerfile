@@ -1,30 +1,16 @@
 # =============================================================================
-# ros2-imx500-rpi5
-# ROS 2 Humble (Ubuntu 22.04) + Raspberry Pi 5 + Sony IMX500 AI Camera
+# camera — ROS 2 Humble + Raspberry Pi 5 + Sony IMX500 AI Camera
 # =============================================================================
-# The Raspberry Pi OS *host* provides the kernel, drivers and IMX500 firmware.
-# This image provides the Ubuntu 22.04 / ROS 2 Humble userspace, a source-built
-# Raspberry Pi libcamera (PiSP pipeline + Python bindings) and picamera2.
-#
-# Targets:
-#   base      libcamera + picamera2 + ROS 2 core + cv_bridge/vision_msgs + colcon
-#   uav       base + MAVROS, AprilTag, GStreamer streaming stack, GUI helpers
-#   full      uav + compilers, PyTorch (CPU), Ultralytics (AGPL-3.0), MAVProxy
-#   swarm     uav + official ArduPilot SITL (GPL-3.0) for multi-drone simulation
-#
-# Build:
-#   docker build --target base     -t ros2-imx500-rpi5:base .
-#   docker build --target uav      -t ros2-imx500-rpi5:uav .
-#   docker build --target full     -t ros2-imx500-rpi5:full .
-#   docker build --target swarm    -t ros2-imx500-rpi5:swarm .
+# The balena service that owns the camera: Ubuntu 22.04 / ROS 2 Humble, a
+# source-built Raspberry Pi libcamera (PiSP pipeline + Python bindings),
+# picamera2 and the IMX500 publisher node. balenaOS provides the kernel and
+# imx500 driver; the imx500-firmware service provides the sensor firmware.
+# Other ROS 2 services (uav/, full/, swarm/) use its topics over DDS.
 #
 # Build args:
 #   LIBCAMERA_TAG  Raspberry Pi libcamera tag (default: tested with kernel 6.18.x)
 #   WITH_KMSXX     1 = also build kms++ / pykms (DRM preview). 0 = skip it.
 #   ROS_BASE       Base image. Pin by digest for fully reproducible builds.
-#   ARDUPILOT_TAG  ArduPilot release tag for the swarm SITL stage.
-#
-# Run (handles device rules, udev and the heap fix):  ./run.sh
 # =============================================================================
 
 ARG ROS_BASE=ros:humble-ros-core
@@ -33,7 +19,7 @@ ARG WITH_KMSXX=1
 ARG KMSXX_BEFORE=2024-01-01
 
 # =============================================================================
-# Stage 1: libcamera-build  (compilers live here and never reach the final image)
+# Stage: libcamera-build  (compilers live here and never reach the final image)
 # =============================================================================
 # hadolint ignore=DL3006
 FROM ${ROS_BASE} AS libcamera-build
@@ -89,7 +75,7 @@ RUN if [ "${WITH_KMSXX}" = "1" ]; then \
     fi
 
 # =============================================================================
-# Stage 1b: imx500-model  (throwaway stage: fetch ONLY the default MIT model)
+# Stage: imx500-model  (throwaway stage: fetch ONLY the default MIT model)
 # =============================================================================
 # hadolint ignore=DL3006
 FROM ${ROS_BASE} AS imx500-model
@@ -119,10 +105,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # =============================================================================
-# Stage 2: base
+# Final stage: runtime
 # =============================================================================
 # hadolint ignore=DL3006
-FROM ${ROS_BASE} AS base
+FROM ${ROS_BASE}
 
 ARG USERNAME=ros
 ARG USER_UID=1000
@@ -142,7 +128,7 @@ ENV PIP_CONSTRAINT=/etc/pip-constraints.txt
 
 # Runtime libraries only (no -dev packages, no compilers).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        sudo ca-certificates curl git nano htop \
+        sudo ca-certificates curl git nano htop udev \
         netcat-openbsd iputils-ping iproute2 locales \
         python3-pip python3-setuptools python3-wheel python3-yaml python3-prctl \
         python3-opencv \
@@ -214,7 +200,8 @@ ENV OPENCV_GUI_BACKEND="QT5"
 ENV ROS_DOMAIN_ID="42"
 
 # Non-root user. Passwordless sudo is intentional: the entrypoint uses it to
-# repair /dev/dma_heap/vidbuf_cached, and it is handy for a development image.
+# start udevd and repair /dev/dma_heap/vidbuf_cached, and it is handy for a
+# development image.
 # Touch .sudo_as_admin_successful to suppress the first-shell Ubuntu sudo hint.
 RUN groupadd --gid ${USER_GID} ${USERNAME} \
     && useradd -s /bin/bash --uid ${USER_UID} --gid ${USER_GID} -m ${USERNAME} \
@@ -260,143 +247,3 @@ USER ${USERNAME}
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["bash"]
-
-# =============================================================================
-# Stage 3: uav  (drone / streaming / GUI extras)
-# =============================================================================
-FROM base AS uav
-
-ARG USERNAME=ros
-USER root
-
-# Set these at run time:  docker run -e LAPTOP_IP=... -e MAV_DEVICE=...
-ENV LAPTOP_IP=""
-ENV MAV_DEVICE="/dev/ttyACM0:921600"
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        ros-humble-mavros \
-        ros-humble-mavros-extras \
-        ros-humble-apriltag-ros \
-        ros-humble-v4l2-camera \
-        ros-humble-usb-cam \
-        ffmpeg \
-        gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-        gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly gstreamer1.0-libav \
-        gstreamer1.0-x gstreamer1.0-alsa gstreamer1.0-gl \
-        x11-utils x11-xserver-utils libgl1-mesa-dri \
-        bzip2 wget \
-    && rm -rf /var/lib/apt/lists/* \
-    && find /opt/ros -name 'libcamera*.so*' -delete
-
-# GeographicLib datasets (MAVROS GPS) — call geographiclib-get-* directly so
-# a failed SourceForge download stops the build instead of failing silently.
-RUN geographiclib-get-geoids egm96-5 \
-    && geographiclib-get-gravity egm96 \
-    && geographiclib-get-magnetic emm2015 \
-    && test -r /usr/share/GeographicLib/geoids/egm96-5.pgm
-
-RUN pip3 install --no-cache-dir pymavlink
-
-# hadolint ignore=SC1091
-RUN . /opt/ros/humble/setup.sh \
-    && gst-inspect-1.0 x264enc h264parse flvmux rtmp2sink > /dev/null \
-    && echo "OK: RTMP GStreamer plugins present" \
-    && test -z "$(find /opt/ros -name 'libcamera.so*' 2>/dev/null)" \
-    && echo "OK: no second libcamera under /opt/ros" \
-    && test -r /usr/share/GeographicLib/geoids/egm96-5.pgm \
-    && echo "OK: GeographicLib egm96-5 geoid dataset present"
-
-WORKDIR /home/${USERNAME}
-USER ${USERNAME}
-
-# =============================================================================
-# Stage 4: full  (everything: compilers, ML stack, SITL tools)
-# =============================================================================
-FROM uav AS full
-
-ARG USERNAME=ros
-USER root
-
-LABEL org.opencontainers.image.description="Full ROS 2 Humble + Pi 5 IMX500 image with compilers, PyTorch (CPU), Ultralytics (AGPL-3.0) and MAVProxy"
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-        build-essential cmake python3-dev libcap-dev vim \
-    && rm -rf /var/lib/apt/lists/*
-
-# Versions below are the ones tested on the Pi 5. Ultralytics is AGPL-3.0.
-RUN pip3 install --no-cache-dir torch==2.14.1 torchvision==0.29.2 \
-        --index-url https://download.pytorch.org/whl/cpu
-
-RUN pip3 install --no-cache-dir \
-        ultralytics==8.4.194 \
-        onnxruntime==1.23.2 \
-        mavproxy==1.8.75 \
-        lap scipy matplotlib requests filelock pexpect future
-
-# Ultralytics pulls in a pip OpenCV that would shadow the apt build ROS uses.
-RUN pip3 uninstall -y opencv-python opencv-python-headless opencv-contrib-python || true
-
-# hadolint ignore=SC1091
-RUN . /opt/ros/humble/setup.sh \
-    && python3 -c "\
-import numpy, cv2, torch, ultralytics; \
-assert numpy.__version__.startswith('1.'), 'NumPy is ' + numpy.__version__; \
-assert cv2.__file__.startswith('/usr/lib/python3'), 'cv2 is not the apt build: ' + cv2.__file__; \
-print('OK numpy', numpy.__version__, '| cv2', cv2.__version__, '| torch', torch.__version__, '| ultralytics', ultralytics.__version__)" \
-    && pip3 freeze > /opt/ros2-imx500-rpi5/pip-freeze-full.txt
-
-WORKDIR /home/${USERNAME}
-USER ${USERNAME}
-
-# =============================================================================
-# Stage 5: swarm  (uav + official ArduPilot SITL for multi-drone simulation)
-# =============================================================================
-FROM uav AS swarm
-
-ARG USERNAME=ros
-ARG ARDUPILOT_TAG=Copter-4.6.3
-
-LABEL org.opencontainers.image.description="ROS 2 Humble + Pi 5 IMX500 + ArduPilot SITL swarm simulation image"
-
-# Clone ArduPilot (pinned release tag) and run the official Ubuntu prereqs
-# script as non-root user ros (the script rejects EUID=0 and uses sudo internally).
-RUN git clone --branch "${ARDUPILOT_TAG}" --depth 1 \
-        --recurse-submodules --shallow-submodules \
-        https://github.com/ArduPilot/ardupilot.git "/home/${USERNAME}/ardupilot"
-
-WORKDIR /home/${USERNAME}/ardupilot
-
-RUN USER="${USERNAME}" \
-    PIP_NO_CACHE_DIR=1 \
-    AP_DOCKER_BUILD=1 \
-    DO_AP_STM_ENV=0 \
-    SKIP_AP_COV_ENV=1 \
-    SKIP_AP_GIT_CHECK=1 \
-    Tools/environment_install/install-prereqs-ubuntu.sh -y \
-    && ./waf configure --board sitl \
-    && ./waf copter \
-    && if command -v ccache >/dev/null 2>&1; then ccache -C; fi
-
-USER root
-RUN rm -rf /var/lib/apt/lists/*
-
-USER ${USERNAME}
-ENV PATH="/home/${USERNAME}/ardupilot/Tools/autotest:/home/${USERNAME}/.local/bin:${PATH}"
-
-# MAVProxy (installed by install-prereqs-ubuntu.sh) pulls in a pip OpenCV into
-# ~/.local that shadows the apt build ROS uses.
-RUN pip3 uninstall -y opencv-python opencv-python-headless opencv-contrib-python || true
-
-# hadolint ignore=SC1091
-RUN . /opt/ros/humble/setup.sh \
-    && python3 -c "\
-import numpy, cv2; \
-assert numpy.__version__.startswith('1.'), 'NumPy is ' + numpy.__version__; \
-assert cv2.__file__.startswith('/usr/lib/python3'), 'cv2 is not the apt build: ' + cv2.__file__; \
-print('OK numpy', numpy.__version__, '| cv2', cv2.__version__)" \
-    && test -z "$(find /opt/ros -name 'libcamera.so*' 2>/dev/null)" \
-    && test -x "/home/${USERNAME}/ardupilot/build/sitl/bin/arducopter" \
-    && sim_vehicle.py --help >/dev/null \
-    && echo "OK: ArduPilot SITL (${ARDUPILOT_TAG}) ready"
-
-WORKDIR /home/${USERNAME}

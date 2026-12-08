@@ -25,10 +25,6 @@ Thumbs.db
 docker-compose.yml
 docker-compose.yaml
 
-# Helper scripts (not needed inside image)
-run.sh
-get-docker.sh
-
 # Build artifacts
 __pycache__/
 *.pyc

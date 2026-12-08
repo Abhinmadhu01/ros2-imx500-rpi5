@@ -1,186 +1,130 @@
-# Running Containers & Orchestration
+# Running on balena
 
-This guide covers running the `ros2-imx500-rpi5` container using the automated `run.sh` launcher, manual `docker run` commands, and Docker Compose orchestration.
+Each service in [`docker-compose.yml`](../docker-compose.yml) is built from its own directory. Two run by default, and three are optional:
 
----
-
-## 1. Automated Execution via `run.sh` (Recommended)
-
-The [`run.sh`](../run.sh) script handles all dynamic device major detection, cgroups, udev mapping, and non-root user permissions automatically.
-
-### Interactive Bash Shell
-```bash
-# Launch interactive shell with default (base) image:
-./run.sh
-
-# Inside container:
-ros@raspberrypi:~$ cam -l
-```
-
-### Run a Specific Command Directly
-Use `--` to separate container runtime arguments from the container command:
-
-```bash
-# Run the environment probe:
-./run.sh -- python3 examples/imx500_probe.py /usr/share/imx500-models/imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk
-
-# Launch the ROS 2 camera publisher:
-./run.sh -- python3 scripts/imx500_publisher.py
-```
-
-### Specifying Image Target & Custom Mounts
-```bash
-# Use the UAV flight stack image:
-IMAGE=ros2-imx500-rpi5:uav ./run.sh
-
-# Use the Swarm image (UAV + ArduPilot SITL):
-IMAGE=ghcr.io/abhinmadhu01/ros2-imx500-rpi5:swarm ./run.sh -- sim_vehicle.py -v ArduCopter -w --no-rebuild
-
-# Mount a host folder containing custom models into the container:
-./run.sh -v $HOME/custom_models:/models -- python3 scripts/imx500_publisher.py --ros-args -p model_path:=/models/yolo11n.rpk
-```
-
-> **ROS 2 Domain ID (`ROS_DOMAIN_ID=42`):** All container targets default to `ROS_DOMAIN_ID=42` so multiple containers (`base`, `uav`, `swarm`, `full`) discover each other automatically without colliding with domain `0` nodes on the same network. Override anytime via `ROS_DOMAIN_ID=0 ./run.sh`.
+| Service | Directory | What it does | Privileges |
+| :--- | :--- | :--- | :--- |
+| `imx500-firmware` | [`imx500-firmware/`](../imx500-firmware/Dockerfile) | One-shot. Installs the IMX500 sensor firmware into balenaOS's `extra-firmware` volume and reboots once on first install | `extra-firmware` and `supervisor-api` labels |
+| `camera` | [`camera/`](../camera/Dockerfile) | Runs the [IMX500 ROS 2 publisher](publisher-node.md) and restarts it if it exits | `privileged`, host network and IPC ([why](devices.md)) |
+| `uav` (optional) | [`uav/`](../uav/Dockerfile) | MAVROS, AprilTag, GStreamer streaming tools | host network and IPC, flight controller serial port |
+| `full` (optional) | [`full/`](../full/Dockerfile) | PyTorch (CPU), Ultralytics, ONNX Runtime, MAVProxy | host network and IPC |
+| `swarm` (optional) | [`swarm/`](../swarm/Dockerfile) | ArduPilot SITL for multi-drone simulation | host network and IPC |
 
 ---
 
-## 2. Manual `docker run` Reference
+## 1. Configuring with Fleet & Device Variables
 
-If deploying through Kubernetes, Nomad, or automated CI/CD runners, use a standard `docker run` invocation. Note that `media` and `dma_heap` major numbers vary by kernel and boot (check `awk '$2=="video4linux" || $2=="media" || $2=="dma_heap" {print $2, $1}' /proc/devices` on your host — for example `media` can be `235`, `238`, or `510`, and `dma_heap` can be `252` or `261`):
+Configuration lives in balenaCloud as [variables](https://docs.balena.io/learn/manage/variables/), not on the command line. Set them for the whole fleet or per device in the dashboard (**Variables** / **Device Variables**), or with the CLI:
 
 ```bash
-# Omit -e DISPLAY / X11 mount if running headless.
-docker run -it --rm \
-    --name ros2-imx500 \
-    --network host \
-    -v /dev:/dev \
-    -v /run/udev:/run/udev:ro \
-    --device-cgroup-rule='c 81:* rmw' \
-    --device-cgroup-rule='c 235:* rmw' \
-    --device-cgroup-rule='c 510:* rmw' \
-    --device-cgroup-rule='c 252:* rmw' \
-    --device-cgroup-rule='c 226:* rmw' \
-    --security-opt systempaths=unconfined \
-    -e DISPLAY="$DISPLAY" \
-    -v /tmp/.X11-unix:/tmp/.X11-unix:rw \
-    ghcr.io/abhinmadhu01/ros2-imx500-rpi5:base bash
+balena env set IMX500_FPS 15 --fleet ros2-imx500
+balena env set IMX500_MODEL yolo11n.rpk --device <device-uuid>
 ```
+
+The service restarts with the new values automatically.
+
+| Variable | Default | Maps to |
+| :--- | :--- | :--- |
+| `IMX500_MODEL` | `imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk` | `model_path` (file name or path; `/models` is searched too) |
+| `IMX500_RESOLUTION` | `640x480` | `resolution` |
+| `IMX500_FPS` | `30` | `fps` |
+| `IMX500_CONF_THRESHOLD` | `0.50` | `conf_threshold` |
+| `IMX500_TARGET_CLASS` | `0` | `target_class` |
+| `IMX500_TARGET_LABEL` | `person` | `target_label` |
+| `ROS_DOMAIN_ID` | `42` | ROS 2 domain |
+| `IMX500_FIRMWARE_REBOOT` | `1` | Set to `0` to stop `imx500-firmware` rebooting after the first install |
+
+[`scripts/start-publisher.sh`](../camera/scripts/start-publisher.sh) turns the `IMX500_*` variables into `--ros-args -p ...` parameters.
+
+> **ROS 2 Domain ID (`ROS_DOMAIN_ID=42`):** The default keeps the device away from domain `0` nodes on shared networks. Workstations that need to see the topics must use the same ID (`export ROS_DOMAIN_ID=42`).
 
 ---
 
-## 3. Orchestration with Docker Compose
+## 2. Adding Optional Services
 
-For persistent companion computer setups on autonomous drones, use [`docker-compose.yml`](../docker-compose.yml) (defines `ros2-imx500`, `ros2-imx500-uav`, `ros2-imx500-full`, and `ros2-imx500-swarm`). Because `media` and `dma_heap` major numbers vary across reboots and kernel updates, `./run.sh` is still the recommended launcher. If you use Docker Compose, generate `.env` from `/proc/devices` first and **re-run `./scripts/gen-env.sh` after every reboot or kernel update**:
-
-```bash
-# Populate .env with your host kernel's current major numbers (re-run after every reboot/kernel update):
-./scripts/gen-env.sh
-```
+`uav`, `full` and `swarm` are commented out in [`docker-compose.yml`](../docker-compose.yml) so a Pi doesn't download several GB it doesn't need. To add one, uncomment its block and run `balena push <fleet>` again:
 
 ```yaml
-services:
-  ros2-imx500-uav:
-    image: ghcr.io/abhinmadhu01/ros2-imx500-rpi5:uav
-    container_name: ros2-imx500-uav
-    restart: unless-stopped
-    stdin_open: true
-    tty: true
+  uav:
+    build: ./uav
     network_mode: host
-    security_opt:
-      - systempaths=unconfined
-    volumes:
-      - /dev:/dev
-      - /run/udev:/run/udev:ro
+    ipc: host
+    devices:
+      - "/dev/ttyACM0:/dev/ttyACM0"
     environment:
-      - DISPLAY=${DISPLAY:-:0}
-      - ROS_DOMAIN_ID=${ROS_DOMAIN_ID:-42}
-    # Required from .env (numbers vary by reboot/kernel; run ./scripts/gen-env.sh)
-    device_cgroup_rules:
-      - "c ${VIDEO4LINUX_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
-      - "c ${MEDIA_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
-      - "c ${DMA_HEAP_MAJOR:?run ./scripts/gen-env.sh first}:* rmw"
+      ROS_DOMAIN_ID: "42"
+    command: ["sleep", "infinity"]
 ```
 
-### Managing the Service
+They run alongside `camera` and use its `/camera/image_raw` and `/detections` topics over DDS, so none of them needs camera access. Each one idles (`sleep infinity`) until you open a shell in it, just like the old `bash` default. Replace `command:` with your own launch command once you have one.
+
+- **`uav`**: set `MAV_DEVICE` and `LAPTOP_IP` as variables, like the settings above. Change the `devices:` entry to your flight controller's serial port. balena won't start the container if that device node doesn't exist.
+- **`swarm`**: MAVROS in `uav` can connect to SITL in `swarm` over UDP on `127.0.0.1`, since both use host networking.
+
+---
+
+## 3. Shell Access
+
+Open a shell in the running service from the dashboard **Terminal**, or with the CLI:
 
 ```bash
-# Start container in background:
-docker compose up -d
+balena device ssh <device-uuid> camera
+```
 
-# Check live logs:
-docker compose logs -f
+Everything from the plain-Docker workflow works there:
 
-# Attach an interactive bash session:
-docker compose exec ros2-imx500 bash
+```bash
+# Probe the camera and a model
+python3 examples/imx500_probe.py /usr/share/imx500-models/imx500_network_ssd_mobilenetv2_fpnlite_320x320_pp.rpk
 
-# Stop container:
-docker compose down
+# Inspect the ROS 2 graph
+ros2 topic list
+ros2 topic hz /camera/image_raw
+```
+
+> [!NOTE]
+> The publisher already holds the camera. Stop it before running the probe or another camera program by setting a different `command:` in `docker-compose.yml` (for example `["sleep", "infinity"]`) during development.
+
+---
+
+## 4. Logs
+
+```bash
+balena device logs <device-uuid> --tail --service camera
+balena device logs <device-uuid> --service imx500-firmware
 ```
 
 ---
 
-## 4. Non-Root Security & User Architecture
+## 5. Developing Faster with Local Mode
 
-The container runs as non-root user `ros` (**UID 1000, GID 1000**) for maximum security:
-- **Supplementary Groups**: Automatically added to `video`, `dialout` (for serial telemetry to autopilots), and `audio`.
-- **Sudo Rights**: Configured with passwordless `sudo` inside the container if package installations are required during debugging.
-- **Entrypoint Hook**: Runs [`entrypoint.sh`](../entrypoint.sh) as root to set up the `/dev/dma_heap/vidbuf_cached` symlink before dropping privileges to `ros`.
+For quick iteration, enable [local mode](https://docs.balena.io/learn/develop/local-mode/) on a development device and push straight to it over the LAN, skipping the cloud builders:
+
+```bash
+balena device local-mode <device-uuid> --enable
+balena push <device-ip> --nolive
+```
+
+`build.target` is not compatible with Livepush ([balena compose reference](https://docs.balena.io/reference/supervisor/docker-compose/)), hence `--nolive`: each push rebuilds the image on the device instead of syncing files live.
 
 ---
 
-## 5. X11 Display & GUI Forwarding
+## 6. Viewing the Camera from a Workstation
 
-To visualize camera streams using `rqt_image_view` or RViz2 from within the container:
+balenaOS has no desktop, so view topics from another machine on the same network. Thanks to host networking, ROS 2 discovery works directly:
 
-### On the Host
-Allow local container connections to the X server:
 ```bash
-xhost +local:root
-```
-
-### Launch Container with Display Forwarding
-```bash
-./run.sh -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:rw -- rqt_image_view
-```
-
----
-
-## 6. Verifying Camera Access Inside the Container
-
-Once inside the container shell, verify camera recognition:
-
-### Step 1: List Cameras
-```bash
-cam -l
-```
-Expected output:
-```text
-Available cameras:
-0: imx500 [4056x3040] (/base/axi/pcie@1000120000/rp1/i2c@88000/imx500@1a)
-```
-
-### Step 2: Test Frame Capture with Picamera2
-```bash
-python3 -c "
-from picamera2 import Picamera2
-picam2 = Picamera2()
-picam2.start()
-frame = picam2.capture_array()
-print(f'Successfully captured frame: {frame.shape}')
-picam2.stop()
-"
-```
-Expected output:
-```text
-Successfully captured frame: (480, 640, 3)
+# On a ROS 2 Humble workstation
+export ROS_DOMAIN_ID=42
+ros2 topic list
+ros2 run rqt_image_view rqt_image_view /camera/image_raw
 ```
 
 ---
 
 <div align="center">
 
-| [Previous: **04 - Multi-Stage Container Builds**](building.md) | [**Documentation Roadmap**](../README.md#documentation-roadmap) | [Next: **06 - IMX500 ROS 2 Publisher Node**](publisher-node.md) |
+| [Previous: **04 - Service Images & Builds**](building.md) | [**Documentation Roadmap**](../README.md#documentation-roadmap) | [Next: **06 - IMX500 ROS 2 Publisher Node**](publisher-node.md) |
 | :--- | :---: | ---: |
 
 </div>
-

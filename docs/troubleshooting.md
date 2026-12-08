@@ -8,11 +8,11 @@ Common issues, diagnostic solutions, and failure modes when working with the Son
 
 - **Symptom**: `picamera2` crashes immediately during buffer configuration or preview startup.
 - **Root Cause**: By default, `picamera2` searches for `/dev/dma_heap/vidbuf_cached`. If this node is missing, it falls back to `/dev/dma_heap/linux,cma`. The default kernel CMA (Contiguous Memory Allocator) pool is only **64 MB**, which is instantly exhausted by multi-frame 12 MP camera buffers.
-- **Solution**: Handled automatically on startup by [`entrypoint.sh`](../entrypoint.sh), which creates a symlink from the unlimited system heap:
+- **Solution**: Handled automatically on startup by [`entrypoint.sh`](../camera/entrypoint.sh), which creates a symlink from the unlimited system heap:
   ```bash
   ln -sf system /dev/dma_heap/vidbuf_cached
   ```
-  If running manual `docker run` commands without `entrypoint.sh`, execute this symlink command as root inside the container before launching `picamera2`.
+  If you override the entrypoint, run this symlink command as root inside the container before launching `picamera2`.
 
 ---
 
@@ -20,7 +20,7 @@ Common issues, diagnostic solutions, and failure modes when working with the Son
 
 - **Symptom**: `ros2 run camera_ros camera_node` throws a runtime exception reporting `no cameras available`.
 - **Root Cause**: The standard Ubuntu apt package `ros-humble-camera-ros` bundles a statically linked older release of `libcamera.so.0.1.0`. That outdated release lacks the Raspberry Pi PiSP (Raspberry Pi Image Signal Processor) pipeline handler and cannot interface with Pi 5 hardware.
-- **Solution**: Use [`imx500_publisher.py`](../scripts/imx500_publisher.py) or `picamera2` directly. The container includes a custom source-built Raspberry Pi fork of `libcamera v0.7.2+rpt` with full PiSP and IMX500 sensor support.
+- **Solution**: Use [`imx500_publisher.py`](../camera/scripts/imx500_publisher.py) or `picamera2` directly. The container includes a custom source-built Raspberry Pi fork of `libcamera v0.7.2+rpt` with full PiSP and IMX500 sensor support.
 
 ---
 
@@ -32,49 +32,54 @@ Common issues, diagnostic solutions, and failure modes when working with the Son
 
 ---
 
-### 4. `Failed to open media device: Operation not permitted`
+### 4. `Failed to open media device: Operation not permitted` or `No cameras available` in the Container
 
-- **Symptom**: Libcamera logs `Operation not permitted` when attempting to open `/dev/media0` or `/dev/media1`.
-- **Root Cause**: Linux kernels dynamically assign character device major numbers. If your Docker cgroup rule specifies `c 235:* rmw` but your current kernel assigned `media` to major `510`, access is denied by cgroups.
-- **Solution**: Always launch using [`run.sh`](../run.sh). The script dynamically queries `/proc/devices` at startup to grant the exact assigned major number. Alternatively, check your host major numbers:
-  ```bash
-  grep -E " (media|video4linux|dma_heap)$" /proc/devices
-  ```
+- **Symptom**: libcamera logs `Operation not permitted` opening `/dev/media*`, or finds no cameras although the kernel detected the sensor.
+- **Root Cause**: The `camera` service is not privileged, or `udevd` did not start, so libcamera can't open or doesn't trust the device nodes.
+- **Solution**:
+  1. Check `privileged: true` is still set on `camera` in [`docker-compose.yml`](../docker-compose.yml) (see [Device Access](devices.md)).
+  2. Look for `[entrypoint] WARNING` lines in the service logs.
+  3. In the service shell, `ls /run/udev/data | head` should list entries such as `c81:0`.
 
 ---
 
-### 5. Camera Not Detected on Boot (`rpicam-hello` Reports No Cameras)
+### 5. Camera Not Detected
 
-- **Symptom**: `rpicam-hello --list-cameras` reports `No cameras available`.
-- **Root Cause**: Physical ribbon cable seated incorrectly or auto-detect disabled.
+- **Symptom**: `cam -l` in the `camera` shell lists no cameras, and the entrypoint warns that no camera device nodes are visible.
+- **Root Cause**: Ribbon cable seated incorrectly, or camera auto-detect is not enabled.
 - **Troubleshooting Steps**:
-  1. Verify `/boot/firmware/config.txt` contains:
-     ```ini
-     camera_auto_detect=1
+  1. In the dashboard, check **Device Configuration** shows `BALENA_HOST_CONFIG_camera_auto_detect` = `1` (set by [`balena.yml`](../balena.yml) for Deploy-with-balena fleets; set it by hand for fleets created with `balena push`). The [balena-pi-cameras](https://github.com/balenasolutions/balena-pi-cameras) example reports that the AI Camera was only detected through auto-detect, not through `dtoverlay=imx500`.
+  2. From a **host OS** shell (`balena device ssh <device-uuid>`), check the kernel saw the sensor:
+     ```bash
+     dmesg | grep -i imx500
      ```
-  2. Inspect the 22-to-15 pin ribbon cable:
+  3. Inspect the 22-to-15 pin ribbon cable:
      - On the Pi 5 CSI port (CAM0), silver contact pins must face **inward towards the USB ports**.
      - Ensure the plastic retaining collar is pushed down flush on both sides.
-  3. Run [`scripts/doctor.sh`](../scripts/doctor.sh) to diagnose host hardware detection.
+  4. The AI Camera needs on-board firmware version 15 or later. Older units must be updated once from Raspberry Pi OS ([Raspberry Pi forum thread](https://forums.raspberrypi.com/viewtopic.php?t=378050#p2260801), as linked by balena-pi-cameras).
 
 ---
 
-### 6. Display / GUI Errors (`Cannot connect to X server`)
+### 6. `Unable to acquire firmware loader` / `Unable to acquire main firmware`
 
-- **Symptom**: GUI tools like `rqt_image_view` or RViz fail with `Cannot connect to X server :0`.
+- **Symptom**: Detections never arrive, and `dmesg` on the host OS shows one of these `imx500` errors.
+- **Root Cause**: The kernel can't find `imx500_loader.fpk` / `imx500_firmware.fpk` in the extra-firmware path.
 - **Solution**:
-  1. Allow local container connections on the host:
-     ```bash
-     xhost +local:root
-     ```
-  2. Pass the display environment variable and X11 Unix socket into Docker:
-     ```bash
-     ./run.sh -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix:rw -- rqt_image_view
-     ```
+  1. Check the `imx500-firmware` service logs show `installed` or `firmware already installed`.
+  2. Reboot the device once if `IMX500_FIRMWARE_REBOOT=0` is set, or if the first-install reboot didn't happen.
+  3. Check the device runs balenaOS v6.10.7+ and Supervisor v17.5.2+, which the [extra-firmware feature](https://docs.balena.io/learn/develop/extra-firmware/) requires.
 
 ---
 
-### 7. Pi 5 Undervoltage Throttling (`0x50000`) or Spontaneous Reboots
+### 7. Display / GUI Errors (`Cannot connect to X server`)
+
+- **Symptom**: GUI tools like `rqt_image_view` or RViz fail with `Cannot connect to X server` inside the container.
+- **Root Cause**: balenaOS has no desktop session.
+- **Solution**: Run GUI tools on a workstation on the same network instead. See [Viewing the Camera from a Workstation](running.md#6-viewing-the-camera-from-a-workstation).
+
+---
+
+### 8. Pi 5 Undervoltage Throttling (`0x50000`) or Spontaneous Reboots
 
 - **Symptom**: Kernel reports undervoltage in `dmesg`, USB devices disconnect, or the Pi reboots under load.
 - **Root Cause**: Power supply voltage sagging below 4.75 V under the combined load of the 2.4 GHz Cortex-A76 cores, Active Cooler fan, and IMX500 camera.
@@ -84,15 +89,15 @@ Common issues, diagnostic solutions, and failure modes when working with the Son
 
 ---
 
-### 8. ROS 2 Topics Not Visible Across Network / Ground Station
+### 9. ROS 2 Topics Not Visible Across Network / Ground Station
 
 - **Symptom**: Nodes publish successfully inside the container, but Ground Control Station (GCS) or external PCs cannot see `/camera/image_raw` or `/detections`.
-- **Root Cause**: Docker bridge networking blocks UDP multicast packets required by FastDDS / CycloneDDS discovery.
-- **Solution**: Ensure `--network host` is passed to `docker run` (handled automatically by `run.sh` and `docker-compose.yml`). All container images in this repo default to `ROS_DOMAIN_ID=42` (to avoid collisions with unrelated domain `0` nodes), so external workstations must also set the same domain ID:
+- **Root Cause**: Bridge networking blocks UDP multicast packets required by FastDDS / CycloneDDS discovery, or the domain IDs differ.
+- **Solution**: Keep `network_mode: host` on `camera` in [`docker-compose.yml`](../docker-compose.yml). The device defaults to `ROS_DOMAIN_ID=42` (to avoid collisions with unrelated domain `0` nodes), so external workstations must set the same domain ID:
   ```bash
   export ROS_DOMAIN_ID=42
   ```
-  (Or override the container at launch with `ROS_DOMAIN_ID=0 ./run.sh`.)
+  (Or change the device's `ROS_DOMAIN_ID` fleet variable to match.)
 
 ---
 

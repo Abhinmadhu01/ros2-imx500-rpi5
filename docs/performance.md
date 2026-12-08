@@ -15,6 +15,9 @@ Empirical performance benchmarks and hardware telemetry collected on the Raspber
 | **Host Operating System** | Raspberry Pi OS (Debian 13 Trixie 64-bit, Kernel `6.6.31+rpt-rpi-2712`) |
 | **Container Environment** | Ubuntu 22.04 LTS (Jammy Jellyfish) · ROS 2 Humble Hawksbill |
 
+> [!NOTE]
+> These figures were measured with the earlier Raspberry Pi OS + Docker setup and have not been re-measured on balenaOS yet. The container image and camera pipeline are the same, but the host kernel version differs.
+
 ---
 
 ## 2. Core Benchmark Results
