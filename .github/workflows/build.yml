@@ -72,7 +72,7 @@ jobs:
 
       # Build & Push Base Image (Slim)
       - name: Build and push Base image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
@@ -100,7 +100,7 @@ jobs:
 
       # Build & Push UAV Image (with MAVROS, AprilTag, GStreamer stack)
       - name: Build and push UAV image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
@@ -132,7 +132,7 @@ jobs:
       # Build & Push Full Image (with PyTorch, MAVProxy, Ultralytics)
       - name: Build and push Full image
         if: ${{ inputs.build_full }}
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
@@ -193,7 +193,7 @@ jobs:
 
       # Build & Push Swarm Image (uav + official ArduPilot SITL)
       - name: Build and push Swarm image
-        uses: docker/build-push-action@v5
+        uses: docker/build-push-action@v7
         with:
           context: .
           platforms: linux/arm64
