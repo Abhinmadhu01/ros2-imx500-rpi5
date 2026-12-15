@@ -8,7 +8,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker)](https://www.docker.com/)
 [![GitHub Container Registry](https://img.shields.io/badge/GHCR-Images%20Available-green.svg)](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/pkgs/container/ros2-imx500-rpi5)
 [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-abhinmadhu%2Fros2--imx500--rpi5-2496ED.svg?logo=docker)](https://hub.docker.com/r/abhinmadhu/ros2-imx500-rpi5)
-<!-- [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX) -->
+[![DOI](https://zenodo.org/badge/github/1455237035.svg)](https://doi.org/10.5281/zenodo.25224589)
 
 > Source-builds the Raspberry Pi downstream fork of **libcamera v0.7.2+rpt** (with Python bindings) inside Ubuntu 22.04 LTS, providing full Sony IMX500 12.3 MP camera access, on-chip AI neural inference, and the entire ROS 2 robotics ecosystem — all in a single reproducible Docker container.
 
@@ -337,7 +337,7 @@ Contributions are welcome! Please check the [Contributing Guidelines](CONTRIBUTI
 
 ## Citation
 
-If you use this repository or its Docker images in your research, please cite it using the metadata in [`CITATION.cff`](CITATION.cff) (or via GitHub's **Cite this repository** button):
+If you use this repository or its Docker images in your research, please cite it using the metadata in [`CITATION.cff`](CITATION.cff) (or via GitHub's **Cite this repository** button). To cite all versions regardless of release, use the Zenodo Concept DOI [`10.5281/zenodo.25224589`](https://doi.org/10.5281/zenodo.25224589).
 
 ```bibtex
 @software{madhu_2026_ros2_imx500_rpi5,
@@ -347,8 +347,8 @@ If you use this repository or its Docker images in your research, please cite it
   month        = dec,
   version      = {1.2.2},
   publisher    = {Zenodo},
-  doi          = {10.5281/zenodo.XXXXXXX},
-  url          = {https://github.com/Abhinmadhu01/ros2-imx500-rpi5}
+  doi          = {10.5281/zenodo.25224590},
+  url          = {https://doi.org/10.5281/zenodo.25224590}
 }
 ```
 

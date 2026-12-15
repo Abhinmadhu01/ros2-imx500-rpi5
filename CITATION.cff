@@ -12,7 +12,8 @@ url: "https://hub.docker.com/r/abhinmadhu/ros2-imx500-rpi5"
 license: MIT
 version: "1.2.2"
 date-released: "2026-12-15"
-# doi: 10.5281/zenodo.XXXXXXX
+doi: 10.5281/zenodo.25224590
+# Concept DOI (all versions): 10.5281/zenodo.25224589
 keywords:
   - "ROS 2"
   - "Raspberry Pi 5"
