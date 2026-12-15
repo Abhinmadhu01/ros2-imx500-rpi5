@@ -8,6 +8,7 @@
 [![Docker](https://img.shields.io/badge/Docker-Ready-2496ED.svg?logo=docker)](https://www.docker.com/)
 [![GitHub Container Registry](https://img.shields.io/badge/GHCR-Images%20Available-green.svg)](https://github.com/Abhinmadhu01/ros2-imx500-rpi5/pkgs/container/ros2-imx500-rpi5)
 [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-abhinmadhu%2Fros2--imx500--rpi5-2496ED.svg?logo=docker)](https://hub.docker.com/r/abhinmadhu/ros2-imx500-rpi5)
+<!-- [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.XXXXXXX.svg)](https://doi.org/10.5281/zenodo.XXXXXXX) -->
 
 > Source-builds the Raspberry Pi downstream fork of **libcamera v0.7.2+rpt** (with Python bindings) inside Ubuntu 22.04 LTS, providing full Sony IMX500 12.3 MP camera access, on-chip AI neural inference, and the entire ROS 2 robotics ecosystem — all in a single reproducible Docker container.
 
@@ -36,6 +37,7 @@
 - [Python Inference Example](#python-inference-example)
 - [Documentation Roadmap](#documentation-roadmap)
 - [Contributing](#contributing)
+- [Citation](#citation)
 - [License](#license)
 
 ---
@@ -330,6 +332,25 @@ Contributions are welcome! Please check the [Contributing Guidelines](CONTRIBUTI
 3. Commit your changes (`git commit -m 'Add amazing feature'`)
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
+
+---
+
+## Citation
+
+If you use this repository or its Docker images in your research, please cite it using the metadata in [`CITATION.cff`](CITATION.cff) (or via GitHub's **Cite this repository** button):
+
+```bibtex
+@software{madhu_2026_ros2_imx500_rpi5,
+  author       = {Madhu, Abhin},
+  title        = {{ros2-imx500-rpi5: Containerized ROS 2 Humble and Sony IMX500 AI Camera Stack for Raspberry Pi 5}},
+  year         = {2026},
+  month        = dec,
+  version      = {1.2.2},
+  publisher    = {Zenodo},
+  doi          = {10.5281/zenodo.XXXXXXX},
+  url          = {https://github.com/Abhinmadhu01/ros2-imx500-rpi5}
+}
+```
 
 ---
 

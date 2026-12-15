@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this repository or its Docker images in your research, please cite it as below."
+type: software
+title: "ros2-imx500-rpi5: Containerized ROS 2 Humble and Sony IMX500 AI Camera Stack for Raspberry Pi 5"
+authors:
+  - family-names: "Madhu"
+    given-names: "Abhin"
+    orcid: "https://orcid.org/0009-0005-1755-4266"
+    affiliation: "International Centre for Free and Open Source Software (ICFOSS)"
+repository-code: "https://github.com/Abhinmadhu01/ros2-imx500-rpi5"
+url: "https://hub.docker.com/r/abhinmadhu/ros2-imx500-rpi5"
+license: MIT
+version: "1.2.2"
+date-released: "2026-12-15"
+# doi: 10.5281/zenodo.XXXXXXX
+keywords:
+  - "ROS 2"
+  - "Raspberry Pi 5"
+  - "Sony IMX500"
+  - "Edge AI"
+  - "Docker"
+  - "UAV"
+  - "MAVROS"
+  - "Robotics"
